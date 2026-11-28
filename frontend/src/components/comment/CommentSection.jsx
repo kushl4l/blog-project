@@ -36,6 +36,7 @@ export default function CommentSection({ blogId, blogAuthorId }) {
   const [error, setError] = useState("");
   const [retryTick, setRetryTick] = useState(0);
 
+  const [composerOpen, setComposerOpen] = useState(false);
   const [pendingLikeIds, setPendingLikeIds] = useState(() => new Set());
   const [commentToDelete, setCommentToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -71,6 +72,14 @@ export default function CommentSection({ blogId, blogAuthorId }) {
   }, [blogId, retryTick]);
 
   const commentTree = useMemo(() => buildCommentTree(comments), [comments]);
+
+  function handleOpenComposer() {
+    if (!user?._id) {
+      navigate("/login", { state: { from: location } });
+      return;
+    }
+    setComposerOpen(true);
+  }
 
   async function handleCreateComment(content, parentComment = null) {
     if (!user?._id) {
@@ -212,38 +221,62 @@ export default function CommentSection({ blogId, blogAuthorId }) {
 
   return (
     <section aria-labelledby="discussion-heading" className="mt-14 border-t border-hairline pt-10">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">
-            Reader Discussion
+            Discussion
           </p>
-          <h2
-            id="discussion-heading"
-            className="mt-1 font-serif text-3xl font-medium text-ink"
-          >
-            Responses
-          </h2>
+          <div className="mt-1 flex flex-wrap items-baseline gap-3">
+            <h2
+              id="discussion-heading"
+              className="font-serif text-3xl font-medium text-ink"
+            >
+              Comments
+            </h2>
+            {!loading && !error && (
+              <span className="text-xs font-medium text-ink-faint">
+                {comments.length} {comments.length === 1 ? "comment" : "comments"}
+              </span>
+            )}
+          </div>
         </div>
 
-        {!loading && !error && (
-          <span className="text-xs font-medium text-ink-faint">
-            {comments.length} {comments.length === 1 ? "response" : "responses"}
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={handleOpenComposer}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <svg
+              aria-hidden="true"
+              className="h-3.5 w-3.5 text-ink-muted"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+            >
+              <path
+                fillRule="evenodd"
+                d="M10 2c-4.418 0-8 2.91-8 6.5 0 1.98 1.095 3.754 2.825 4.946l-.708 2.65a.75.75 0 001.033.868l3.01-1.368c.593.106 1.21.163 1.84.163 4.418 0 8-2.91 8-6.5S14.418 2 10 2z"
+                clipRule="evenodd"
+              />
+            </svg>
+            <span>Add a comment</span>
           </span>
-        )}
+        </Button>
       </div>
 
-      {/* Top-Level Comment Composer */}
-      <div className="mt-6">
-        <CommentForm
-          user={user}
-          onSubmit={(text) => handleCreateComment(text, null)}
-        />
-      </div>
+      {/* Compact Modal Comment Composer */}
+      <CommentForm
+        isOpen={composerOpen}
+        user={user}
+        onSubmit={(text) => handleCreateComment(text, null)}
+        onClose={() => setComposerOpen(false)}
+      />
 
       {/* Comments Feed */}
       <div className="mt-6 space-y-4">
         {loading ? (
-          <div className="space-y-4" aria-busy="true" aria-label="Loading responses">
+          <div className="space-y-4" aria-busy="true" aria-label="Loading comments">
             {Array.from({ length: 3 }).map((_, index) => (
               <div
                 key={index}
@@ -276,8 +309,13 @@ export default function CommentSection({ blogId, blogAuthorId }) {
           </div>
         ) : commentTree.length === 0 ? (
           <EmptyState
-            title="No responses yet"
-            description="Start the conversation by sharing your thoughts on this essay above."
+            title="No comments yet"
+            description="Be the first to share a thoughtful perspective on this essay."
+            action={
+              <Button variant="secondary" size="sm" onClick={handleOpenComposer}>
+                Add a comment
+              </Button>
+            }
           />
         ) : (
           <div className="space-y-4">
@@ -303,7 +341,7 @@ export default function CommentSection({ blogId, blogAuthorId }) {
 
       <ConfirmModal
         isOpen={Boolean(commentToDelete)}
-        title="Delete this response?"
+        title="Delete this comment?"
         description={
           commentToDelete?.replies?.length > 0
             ? "This comment and all of its nested replies will be permanently removed. This cannot be undone."

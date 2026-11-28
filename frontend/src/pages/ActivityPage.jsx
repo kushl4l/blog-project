@@ -135,7 +135,7 @@ export default function ActivityPage() {
           ) : comments.length === 0 ? (
             <EmptyState
               title="No comments posted yet"
-              description="Join the conversation on any essay in the Editorial Feed and your responses will appear here."
+              description="Join the conversation on any essay in the Editorial Feed and your comments will appear here."
               action={
                 <Link to="/">
                   <Button variant="secondary">Browse Editorial Feed</Button>

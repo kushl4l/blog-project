@@ -1,8 +1,13 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import Button from "./Button";
 
 /**
- * Accessible confirmation dialog for destructive actions like deleting an essay.
+ * Accessible confirmation dialog for destructive actions (deleting essays or comments).
+ *
+ * Rendered via `createPortal` directly into `document.body` so ancestor
+ * transforms, animations (`animate-editorial-in`), or `overflow` rules never
+ * break viewport-centered `position: fixed` placement.
  */
 export default function ConfirmModal({
   isOpen,
@@ -18,6 +23,9 @@ export default function ConfirmModal({
   useEffect(() => {
     if (!isOpen) return undefined;
 
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     function handleKeyDown(event) {
       if (event.key === "Escape" && !loading) {
         onCancel?.();
@@ -25,19 +33,22 @@ export default function ConfirmModal({
     }
 
     document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen, loading, onCancel]);
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4"
     >
-      {/* Backdrop */}
+      {/* Viewport Backdrop */}
       <div
         aria-hidden="true"
         onClick={() => {
@@ -46,8 +57,11 @@ export default function ConfirmModal({
         className="fixed inset-0 bg-ink/45 backdrop-blur-[2px] transition-opacity"
       />
 
-      {/* Modal Panel */}
-      <div className="relative z-10 w-full max-w-md rounded-2xl border border-hairline bg-surface p-6 shadow-elevated animate-editorial-in">
+      {/* Centered Dialog Panel */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 w-full max-w-md rounded-2xl border border-hairline bg-surface p-6 shadow-elevated animate-editorial-in"
+      >
         <h2
           id="confirm-modal-title"
           className="font-serif text-2xl font-medium text-ink"
@@ -80,6 +94,7 @@ export default function ConfirmModal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
