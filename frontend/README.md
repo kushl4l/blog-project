@@ -1,0 +1,60 @@
+# Folio Frontend — React + Vite + Tailwind CSS
+
+Editorial blogging platform frontend built to integrate cleanly with the existing Express + MongoDB + Cloudinary backend without modifying backend contracts.
+
+---
+
+## Tech Stack
+
+- **React 19** + **Vite 8**
+- **Tailwind CSS v4** (`@tailwindcss/vite` with custom `@theme` tokens in `src/index.css`)
+- **React Router DOM v7**
+- **Axios** (centralized instance with `withCredentials: true`)
+- **React Context API** (`AuthContext`, `ToastContext`)
+
+---
+
+## Independent Setup & Running Locally
+
+The frontend runs independently from `backend/`:
+
+```bash
+cd frontend
+cp .env.example .env   # optional — defaults already target /api -> http://localhost:8000
+npm install
+npm run dev
+```
+
+Make sure your backend is running separately in `backend/`:
+
+```bash
+cd backend
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+---
+
+## Architecture & Learning Notes (Milestone 1)
+
+### 1. Cookie-Based Authentication & Session Hydration
+- The backend signs a JWT inside an **HTTP-only cookie** named `token` on `POST /user/login`. Browser JavaScript cannot read HTTP-only cookies via `document.cookie` (protecting against XSS).
+- **Why we hydrate with `GET /user/me`**:
+  - `POST /user/login` returns `{ message, user: { fullName, email, role } }` (omitting `_id`).
+  - `POST /user/signup` creates the user account (`200`), but neither sets a cookie nor returns `_id`.
+  - Therefore, `AuthContext` runs `GET /user/me` on app mount, right after `login()`, and after `signup()` (chaining `signup -> login -> getMe`) so React state always receives the authoritative `user._id` needed for blog/comment ownership and like toggles.
+
+### 2. Why Vite Proxies `/api` to the Backend
+- `backend/app.js` has no `cors()` middleware configured.
+- In `vite.config.js`, requests to `/api/*` are proxied same-origin to `http://localhost:8000/*`. This lets the browser attach HTTP-only cookies on every request without CORS failures and without modifying the backend.
+
+### 3. Protected Routes & Unauthenticated Experience
+- All `/blog/*` and `/comment/*` endpoints use `authMiddleware`.
+- `ProtectedRoute` waits for `AuthContext` hydration (`loading` state) and redirects unauthenticated visitors to `/login` before any blog page renders or fires API requests.
+
+### 4. Required Backend Security & Production Notes
+> **Flagged for Pre-Deployment Backend Fix (Backend left untouched per project rules):**
+1. **`GET /blog` exposes author `password` hashes**: `Blog.find().populate("createdBy")` omits `.select("-password")`. The frontend immediately strips unsafe fields in `src/utils/sanitize.js` (`sanitizeUser`), never displaying or storing `password`, but `.populate("createdBy", "fullName email role")` should be added on the backend before production deployment.
+2. **Expired/invalid JWT returns `500` instead of `401`**: `authMiddleware` catches `jwt.verify()` errors in a generic `catch` block returning `500`. Returning `401` for `JsonWebTokenError` / `TokenExpiredError` is recommended before deployment.
+3. **Production Deployment CORS / Cookie Origin**: Host frontend and backend behind a single origin reverse proxy (e.g., `/api` rewrite), or configure `cors({ origin, credentials: true })` and `sameSite: "none", secure: true` if deployed across separate domains.
