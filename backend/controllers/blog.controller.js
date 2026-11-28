@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const { get } = require("mongoose");
 const Blog=require("../models/blog.model");
 const User = require("../models/user.model");
@@ -329,6 +330,57 @@ async function toggleBlogLike(req, res) {
     }
 }
 
+async function getBlogLikes(req, res) {
+    try {
+        const blogId = req.params.id;
+
+        if (!mongoose.Types.ObjectId.isValid(blogId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid blog ID"
+            });
+        }
+
+        const blog = await Blog.findById(blogId)
+            .select("likes")
+            .populate("likes", "fullName email");
+
+        if (!blog) {
+            return res.status(404).json({
+                success: false,
+                message: "Blog not found"
+            });
+        }
+
+        const likers = (blog.likes || [])
+            .filter((likedUser) => likedUser && likedUser._id && likedUser.fullName)
+            .map((likedUser) => ({
+                _id: likedUser._id,
+                fullName: likedUser.fullName,
+                email: likedUser.email
+            }));
+
+        return res.status(200).json({
+            success: true,
+            message: "Blog likes fetched successfully",
+            totalLikes: likers.length,
+            likes: likers
+        });
+    } catch (err) {
+        if (err.name === "CastError") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid blog ID"
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: err.message
+        });
+    }
+}
+
 
 module.exports={
     createBlog,
@@ -337,5 +389,6 @@ module.exports={
     updateBlog,
     deleteBlog,
     getMyBlogs,
-    toggleBlogLike
+    toggleBlogLike,
+    getBlogLikes
 }

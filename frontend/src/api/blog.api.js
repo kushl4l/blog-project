@@ -1,5 +1,5 @@
 import apiClient from "./axios";
-import { sanitizeBlog } from "../utils/sanitize";
+import { sanitizeBlog, sanitizeUser } from "../utils/sanitize";
 
 /**
  * Escapes RegExp metacharacters so user search queries containing characters
@@ -149,5 +149,22 @@ export async function toggleBlogLikeRequest(id) {
     message: data?.message || "",
     totalLikes: Number(data?.totalLikes ?? data?.blog?.likes?.length ?? 0),
     blog: sanitizeBlog(data?.blog),
+  };
+}
+
+/**
+ * Fetches users who liked an essay (`GET /blog/:id/likes`).
+ */
+export async function getBlogLikersRequest(id) {
+  const { data } = await apiClient.get(`/blog/${id}/likes`);
+  const likers = Array.isArray(data?.likes)
+    ? data.likes.map(sanitizeUser).filter(Boolean)
+    : [];
+
+  return {
+    success: Boolean(data?.success),
+    message: data?.message || "",
+    totalLikes: Number(data?.totalLikes ?? likers.length),
+    likes: likers,
   };
 }

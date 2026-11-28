@@ -20,6 +20,7 @@ export default function CommentItem({
   blogAuthorId,
   pendingLikeIds,
   onToggleLike,
+  onOpenLikes,
   onReplySubmit,
   onUpdateSubmit,
   onRequestDelete,
@@ -190,6 +191,8 @@ export default function CommentItem({
             count={likes.length}
             pending={isLikePending}
             onToggle={() => onToggleLike(comment._id)}
+            onCountClick={onOpenLikes ? () => onOpenLikes(comment) : undefined}
+            countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who liked comment by ${authorName}`}
           />
 
           <button
@@ -252,6 +255,7 @@ export default function CommentItem({
               blogAuthorId={blogAuthorId}
               pendingLikeIds={pendingLikeIds}
               onToggleLike={onToggleLike}
+              onOpenLikes={onOpenLikes}
               onReplySubmit={onReplySubmit}
               onUpdateSubmit={onUpdateSubmit}
               onRequestDelete={onRequestDelete}

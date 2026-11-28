@@ -72,7 +72,11 @@ Open `http://localhost:5173`.
 - **Nested Reply Tree (`src/utils/commentTree.js`)**: Converts the flat `GET /comment/:blogId` array into a multi-level comment tree using `parentComment` (newest-first root comments, chronological replies), handles missing/orphaned parent comments safely, and caps indentation cleanly so deep threads stay readable on mobile.
 - **Account Activity (`/activity` — `ActivityPage.jsx`)**: Displays member details, links to My Essays, and recent comments from `GET /comment/my-comments`, gracefully handling deleted parent essays (`comment.blog === null`).
 
-### 7. Required Backend Security & Production Notes
+### 7. View Who Liked Essays & Comments (Milestone 4.1)
+- **Read-Only Likers Endpoints (`GET /blog/:id/likes`, `GET /comment/:commentId/likes`)**: Authenticated endpoints validate MongoDB ObjectIds (`400` on invalid IDs, `404` when missing), populate only safe user fields (`fullName`, `email`), filter out deleted user references gracefully, and never expose password hashes or tokens.
+- **Split-Action `LikeButton.jsx` & Portal `LikersModal.jsx`**: Clicking the heart icon toggles like/unlike, while clicking the numeric like count opens a viewport-centered, `document.body`-portaled modal (`LikersModal`) showing who appreciated the essay or liked the comment with loading, error/retry, empty, and scrollable long-list states.
+
+### 8. Required Backend Security & Production Notes
 > **Flagged for Pre-Deployment Backend Fix (Backend left untouched per project rules):**
 1. **`GET /blog` exposes author `password` hashes**: `Blog.find().populate("createdBy")` omits `.select("-password")`. The frontend immediately strips unsafe fields in `src/utils/sanitize.js` (`sanitizeUser`), never displaying or storing `password`, but `.populate("createdBy", "fullName email role")` should be added on the backend before production deployment.
 2. **Expired/invalid JWT returns `500` instead of `401`**: `authMiddleware` catches `jwt.verify()` errors in a generic `catch` block returning `500`. Returning `401` for `JsonWebTokenError` / `TokenExpiredError` is recommended before deployment.

@@ -1,5 +1,5 @@
 import apiClient from "./axios";
-import { sanitizeComment } from "../utils/sanitize";
+import { sanitizeComment, sanitizeUser } from "../utils/sanitize";
 
 /**
  * Comment & Reply API service matching `backend/routes/comment.routes.js`.
@@ -90,6 +90,23 @@ export async function toggleCommentLikeRequest(commentId) {
     liked: Boolean(data?.liked),
     totalLikes: Number(data?.totalLikes ?? data?.comment?.likes?.length ?? 0),
     comment: sanitizeComment(data?.comment),
+  };
+}
+
+/**
+ * Fetches users who liked a specific comment (`GET /comment/:commentId/likes`).
+ */
+export async function getCommentLikersRequest(commentId) {
+  const { data } = await apiClient.get(`/comment/${commentId}/likes`);
+  const likers = Array.isArray(data?.likes)
+    ? data.likes.map(sanitizeUser).filter(Boolean)
+    : [];
+
+  return {
+    success: Boolean(data?.success),
+    message: data?.message || "",
+    totalLikes: Number(data?.totalLikes ?? likers.length),
+    likes: likers,
   };
 }
 

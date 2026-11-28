@@ -13,6 +13,7 @@ import ConfirmModal from "../components/ui/ConfirmModal";
 import EmptyState from "../components/ui/EmptyState";
 import ErrorBanner from "../components/ui/ErrorBanner";
 import LikeButton from "../components/ui/LikeButton";
+import LikersModal from "../components/ui/LikersModal";
 import { BlogDetailSkeleton } from "../components/ui/Skeletons";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -41,6 +42,7 @@ export default function BlogDetailPage() {
   const [retryTick, setRetryTick] = useState(0);
 
   const [likePending, setLikePending] = useState(false);
+  const [likersModalOpen, setLikersModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -275,6 +277,8 @@ export default function BlogDetailPage() {
                 count={likes.length}
                 pending={likePending}
                 onToggle={handleToggleLike}
+                onCountClick={() => setLikersModalOpen(true)}
+                countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who appreciated this essay`}
               />
 
               {authorId && (
@@ -332,6 +336,8 @@ export default function BlogDetailPage() {
             count={likes.length}
             pending={likePending}
             onToggle={handleToggleLike}
+            onCountClick={() => setLikersModalOpen(true)}
+            countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who appreciated this essay`}
           />
         </div>
 
@@ -388,6 +394,15 @@ export default function BlogDetailPage() {
         onCancel={() => {
           if (!deleting) setDeleteModalOpen(false);
         }}
+      />
+
+      <LikersModal
+        isOpen={likersModalOpen}
+        targetType="blog"
+        targetId={blog._id}
+        title="People who appreciated this essay"
+        subtitle={blog.title}
+        onClose={() => setLikersModalOpen(false)}
       />
     </PageContainer>
   );

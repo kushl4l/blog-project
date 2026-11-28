@@ -8,6 +8,7 @@ import PageContainer from "../components/layout/PageContainer";
 import Button from "../components/ui/Button";
 import EmptyState from "../components/ui/EmptyState";
 import ErrorBanner from "../components/ui/ErrorBanner";
+import LikersModal from "../components/ui/LikersModal";
 import { BlogCardSkeleton, FeaturedBlogSkeleton } from "../components/ui/Skeletons";
 import { useAuth } from "../context/AuthContext";
 import { useDebounce } from "../hooks/useDebounce";
@@ -58,6 +59,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryTick, setRetryTick] = useState(0);
+  const [blogForLikers, setBlogForLikers] = useState(null);
 
   // Keep input synced when URL search param changes externally (e.g. browser Back button).
   useEffect(() => {
@@ -362,6 +364,7 @@ export default function HomePage() {
                 variant="featured"
                 onAuthorSelect={handleAuthorSelect}
                 onLikesUpdated={handleBlogLikesUpdated}
+                onOpenLikes={setBlogForLikers}
               />
             )}
 
@@ -373,6 +376,7 @@ export default function HomePage() {
                     blog={blog}
                     onAuthorSelect={handleAuthorSelect}
                     onLikesUpdated={handleBlogLikesUpdated}
+                    onOpenLikes={setBlogForLikers}
                   />
                 ))}
               </div>
@@ -389,6 +393,15 @@ export default function HomePage() {
           </div>
         )}
       </section>
+
+      <LikersModal
+        isOpen={Boolean(blogForLikers)}
+        targetType="blog"
+        targetId={blogForLikers?._id}
+        title="People who appreciated this essay"
+        subtitle={blogForLikers?.title || ""}
+        onClose={() => setBlogForLikers(null)}
+      />
     </PageContainer>
   );
 }

@@ -9,5 +9,6 @@ commentRouter.get("/:blogId",authMiddleware,commentController.getAllComments);
 commentRouter.delete("/:commentId",authMiddleware,commentController.deleteComment);
 commentRouter.put("/:commentId",authMiddleware,commentController.updateComment);
 commentRouter.get("/:commentId/replies",authMiddleware,commentController.getReplies);
+commentRouter.get("/:commentId/likes",authMiddleware,commentController.getCommentLikes);
 commentRouter.post("/:commentId/like",authMiddleware,commentController.toggleCommentLike);
 module.exports=commentRouter;

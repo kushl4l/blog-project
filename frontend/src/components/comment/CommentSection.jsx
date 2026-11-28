@@ -18,6 +18,7 @@ import Button from "../ui/Button";
 import ConfirmModal from "../ui/ConfirmModal";
 import EmptyState from "../ui/EmptyState";
 import ErrorBanner from "../ui/ErrorBanner";
+import LikersModal from "../ui/LikersModal";
 import CommentForm from "./CommentForm";
 import CommentItem from "./CommentItem";
 
@@ -37,6 +38,7 @@ export default function CommentSection({ blogId, blogAuthorId }) {
   const [retryTick, setRetryTick] = useState(0);
 
   const [composerOpen, setComposerOpen] = useState(false);
+  const [commentForLikers, setCommentForLikers] = useState(null);
   const [pendingLikeIds, setPendingLikeIds] = useState(() => new Set());
   const [commentToDelete, setCommentToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -328,6 +330,7 @@ export default function CommentSection({ blogId, blogAuthorId }) {
                 blogAuthorId={blogAuthorId}
                 pendingLikeIds={pendingLikeIds}
                 onToggleLike={handleToggleCommentLike}
+                onOpenLikes={setCommentForLikers}
                 onReplySubmit={(replyText, parentId) =>
                   handleCreateComment(replyText, parentId)
                 }
@@ -353,6 +356,19 @@ export default function CommentSection({ blogId, blogAuthorId }) {
         onCancel={() => {
           if (!deleting) setCommentToDelete(null);
         }}
+      />
+
+      <LikersModal
+        isOpen={Boolean(commentForLikers)}
+        targetType="comment"
+        targetId={commentForLikers?._id}
+        title="People who liked this comment"
+        subtitle={
+          commentForLikers
+            ? `Comment by ${commentForLikers.createdBy?.fullName || "Reader"}`
+            : ""
+        }
+        onClose={() => setCommentForLikers(null)}
       />
     </section>
   );

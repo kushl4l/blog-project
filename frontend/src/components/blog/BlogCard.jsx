@@ -22,6 +22,7 @@ export default function BlogCard({
   variant = "default",
   onAuthorSelect,
   onLikesUpdated,
+  onOpenLikes,
 }) {
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -118,6 +119,8 @@ export default function BlogCard({
           count={likes.length}
           pending={likePending}
           onToggle={handleToggleLike}
+          onCountClick={onOpenLikes ? () => onOpenLikes(blog) : undefined}
+          countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who appreciated "${blog.title}"`}
         />
 
         <Link
