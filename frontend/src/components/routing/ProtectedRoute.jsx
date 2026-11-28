@@ -3,11 +3,11 @@ import { useAuth } from "../../context/AuthContext";
 import FullPageLoader from "../ui/FullPageLoader";
 
 /**
- * Route guard for pages backed by protected API endpoints (`/blog/*`, `/comment/*`).
+ * Route guard for personal & write pages (`/create`, `/edit/:id`, `/my-blogs`, `/activity`).
  *
- * Because every blog and comment endpoint on the backend uses `authMiddleware`,
- * unauthenticated visitors are redirected cleanly to `/login` before any
- * protected page mounts or fires API calls.
+ * Public reading routes (`/` and `/blogs/:id`) stay outside this guard so
+ * logged-out visitors can browse essays and comments freely, while protected
+ * routes redirect cleanly to `/login` with the original destination preserved.
  */
 export default function ProtectedRoute() {
   const { isAuthenticated, loading } = useAuth();
@@ -18,7 +18,16 @@ export default function ProtectedRoute() {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          from: location,
+          notice: "Sign in to access your essays, activity, and studio.",
+        }}
+      />
+    );
   }
 
   return <Outlet />;

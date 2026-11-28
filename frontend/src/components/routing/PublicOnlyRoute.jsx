@@ -16,7 +16,9 @@ export default function PublicOnlyRoute() {
 
   if (isAuthenticated) {
     const from = location.state?.from;
-    const redirectTo = from ? `${from.pathname}${from.search || ""}` : "/";
+    const redirectTo = from
+      ? `${from.pathname}${from.search || ""}${from.hash || ""}`
+      : "/";
     return <Navigate to={redirectTo} replace />;
   }
 

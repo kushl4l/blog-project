@@ -3,9 +3,8 @@ import { Link, useLocation } from "react-router-dom";
 /**
  * Editorial split-screen layout shared by LoginPage and SignupPage.
  *
- * Since all blog reading and writing routes require an authenticated cookie session,
- * unauthenticated visitors are welcomed here with a refined Folio editorial gateway
- * rather than an unauthenticated feed that would fail with 401 errors.
+ * Links back to the public Editorial Feed (`/`) so visitors can browse essays
+ * freely anytime, or sign in / join Folio to write, like, and comment.
  */
 export default function AuthEditorialShell({ title, subtitle, children }) {
   const location = useLocation();
@@ -18,7 +17,7 @@ export default function AuthEditorialShell({ title, subtitle, children }) {
         <aside className="flex flex-col justify-between border-b border-hairline px-6 py-8 sm:px-10 lg:col-span-6 lg:border-b-0 lg:border-r lg:py-12">
           <div>
             <Link
-              to="/login"
+              to="/"
               className="inline-flex items-center gap-2 font-serif text-3xl font-semibold tracking-tight text-ink"
             >
               <span>Folio</span>
@@ -27,7 +26,7 @@ export default function AuthEditorialShell({ title, subtitle, children }) {
 
             <div className="mt-10 lg:mt-20">
               <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">
-                Members-Only Editorial Journal
+                Independent Editorial Journal
               </p>
               <h1 className="mt-4 font-serif text-4xl leading-[1.12] font-medium tracking-tight text-ink sm:text-5xl">
                 A quiet room for long-form thinking.
@@ -36,6 +35,19 @@ export default function AuthEditorialShell({ title, subtitle, children }) {
                 Read essays crafted without clutter, publish visual stories backed by
                 Cloudinary, and join thoughtful threaded conversations with fellow writers.
               </p>
+              <Link
+                to="/"
+                className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-accent transition hover:text-accent-hover hover:underline"
+              >
+                <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path
+                    fillRule="evenodd"
+                    d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                <span>Browse public essays</span>
+              </Link>
             </div>
           </div>
 

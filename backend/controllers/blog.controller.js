@@ -124,7 +124,7 @@ async function getAllBlogs(req, res, next) {
         const [blogs, totalBlogs] = await Promise.all([
             Blog.find(filter)
                 .sort({ createdAt: -1 })
-                .populate("createdBy", "fullName email role")
+                .populate("createdBy", "fullName")
                 .skip(skip)
                 .limit(limit),
             Blog.countDocuments(filter)
@@ -156,7 +156,7 @@ async function getBlog(req, res, next) {
         }
 
         const blog = await Blog.findById(blogId)
-            .populate("createdBy", "fullName email role");
+            .populate("createdBy", "fullName");
 
         if (!blog) {
             return res.status(404).json({
@@ -405,7 +405,7 @@ async function getBlogLikes(req, res, next) {
 
         const blog = await Blog.findById(blogId)
             .select("likes")
-            .populate("likes", "fullName email");
+            .populate("likes", "fullName");
 
         if (!blog) {
             return res.status(404).json({
@@ -418,8 +418,7 @@ async function getBlogLikes(req, res, next) {
             .filter((likedUser) => likedUser && likedUser._id && likedUser.fullName)
             .map((likedUser) => ({
                 _id: likedUser._id,
-                fullName: likedUser.fullName,
-                email: likedUser.email
+                fullName: likedUser.fullName
             }));
 
         return res.status(200).json({

@@ -343,7 +343,7 @@ async function getCommentLikes(req, res, next) {
 
         const comment = await Comment.findById(commentId)
             .select("likes")
-            .populate("likes", "fullName email");
+            .populate("likes", "fullName");
 
         if (!comment) {
             return res.status(404).json({
@@ -356,8 +356,7 @@ async function getCommentLikes(req, res, next) {
             .filter((likedUser) => likedUser && likedUser._id && likedUser.fullName)
             .map((likedUser) => ({
                 _id: likedUser._id,
-                fullName: likedUser.fullName,
-                email: likedUser.email
+                fullName: likedUser.fullName
             }));
 
         return res.status(200).json({

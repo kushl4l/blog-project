@@ -75,13 +75,16 @@ export default function SignupPage() {
         });
 
         const from = location.state?.from;
-        const redirectTo = from ? `${from.pathname}${from.search || ""}` : "/";
+        const redirectTo = from
+          ? `${from.pathname}${from.search || ""}${from.hash || ""}`
+          : "/";
         navigate(redirectTo, { replace: true });
       } else {
         // Fallback if account was created but cookie session could not be established automatically.
         navigate("/login", {
           replace: true,
           state: {
+            from: location.state?.from,
             prefillEmail: formData.email.trim(),
             notice: "Your account was created. Please sign in to continue.",
           },

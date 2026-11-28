@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   deleteBlogRequest,
   getBlogById,
@@ -14,6 +14,7 @@ import EmptyState from "../components/ui/EmptyState";
 import ErrorBanner from "../components/ui/ErrorBanner";
 import LikeButton from "../components/ui/LikeButton";
 import LikersModal from "../components/ui/LikersModal";
+import SignInPrompt from "../components/ui/SignInPrompt";
 import { BlogDetailSkeleton } from "../components/ui/Skeletons";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -32,7 +33,6 @@ export default function BlogDetailPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const location = useLocation();
 
   const [blog, setBlog] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -42,6 +42,7 @@ export default function BlogDetailPage() {
   const [retryTick, setRetryTick] = useState(0);
 
   const [likePending, setLikePending] = useState(false);
+  const [likePromptSlot, setLikePromptSlot] = useState(null);
   const [likersModalOpen, setLikersModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -80,9 +81,9 @@ export default function BlogDetailPage() {
     };
   }, [id, retryTick]);
 
-  async function handleToggleLike() {
+  async function handleToggleLike(slot = "header") {
     if (!user?._id) {
-      navigate("/login", { state: { from: location } });
+      setLikePromptSlot(slot);
       return;
     }
 
@@ -107,10 +108,12 @@ export default function BlogDetailPage() {
       setBlog((prev) => (prev ? { ...prev, likes: serverLikes } : prev));
     } catch (err) {
       setBlog((prev) => (prev ? { ...prev, likes: previousLikes } : prev));
-      showToast({
-        type: "error",
-        message: getErrorMessage(err, "Could not update like."),
-      });
+      if (err?.response?.status !== 401) {
+        showToast({
+          type: "error",
+          message: getErrorMessage(err, "Could not update like."),
+        });
+      }
     } finally {
       setLikePending(false);
     }
@@ -276,7 +279,7 @@ export default function BlogDetailPage() {
                 liked={likedByMe}
                 count={likes.length}
                 pending={likePending}
-                onToggle={handleToggleLike}
+                onToggle={() => handleToggleLike("header")}
                 onCountClick={() => setLikersModalOpen(true)}
                 countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who appreciated this essay`}
               />
@@ -292,6 +295,15 @@ export default function BlogDetailPage() {
               )}
             </div>
           </div>
+
+          {!user?._id && likePromptSlot === "header" && (
+            <SignInPrompt
+              className="mt-4"
+              message="Sign in to appreciate this essay and save your likes."
+              notice="Sign in to like essays and join the conversation."
+              onDismiss={() => setLikePromptSlot(null)}
+            />
+          )}
         </header>
 
         {/* Cover Image Showcase */}
@@ -325,20 +337,31 @@ export default function BlogDetailPage() {
         </div>
 
         {/* End-of-Essay Appreciation Bar */}
-        <div className="mx-auto mt-12 flex max-w-[68ch] items-center justify-between gap-4 border-t border-hairline pt-6">
-          <p className="text-xs text-ink-muted">
-            {likedByMe
-              ? "You appreciated this essay."
-              : "Enjoyed reading this piece?"}
-          </p>
-          <LikeButton
-            liked={likedByMe}
-            count={likes.length}
-            pending={likePending}
-            onToggle={handleToggleLike}
-            onCountClick={() => setLikersModalOpen(true)}
-            countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who appreciated this essay`}
-          />
+        <div className="mx-auto mt-12 max-w-[68ch] border-t border-hairline pt-6">
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-xs text-ink-muted">
+              {likedByMe
+                ? "You appreciated this essay."
+                : "Enjoyed reading this piece?"}
+            </p>
+            <LikeButton
+              liked={likedByMe}
+              count={likes.length}
+              pending={likePending}
+              onToggle={() => handleToggleLike("footer")}
+              onCountClick={() => setLikersModalOpen(true)}
+              countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who appreciated this essay`}
+            />
+          </div>
+
+          {!user?._id && likePromptSlot === "footer" && (
+            <SignInPrompt
+              className="mt-4"
+              message="Sign in to appreciate this essay and save your likes."
+              notice="Sign in to like essays and join the conversation."
+              onDismiss={() => setLikePromptSlot(null)}
+            />
+          )}
         </div>
 
         {/* Author End-Note */}

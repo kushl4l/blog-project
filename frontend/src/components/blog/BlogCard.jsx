@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { toggleBlogLikeRequest } from "../../api/blog.api";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
@@ -11,6 +11,7 @@ import {
 } from "../../utils/formatDate";
 import Avatar from "../ui/Avatar";
 import LikeButton from "../ui/LikeButton";
+import SignInPrompt from "../ui/SignInPrompt";
 
 /**
  * Editorial Blog Card supporting two layouts:
@@ -26,14 +27,13 @@ export default function BlogCard({
 }) {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const navigate = useNavigate();
-  const location = useLocation();
 
   const [imageFailed, setImageFailed] = useState(false);
   const [likes, setLikes] = useState(() =>
     Array.isArray(blog?.likes) ? blog.likes : []
   );
   const [likePending, setLikePending] = useState(false);
+  const [likePromptOpen, setLikePromptOpen] = useState(false);
 
   useEffect(() => {
     setLikes(Array.isArray(blog?.likes) ? blog.likes : []);
@@ -56,7 +56,7 @@ export default function BlogCard({
 
   async function handleToggleLike() {
     if (!user?._id) {
-      navigate("/login", { state: { from: location } });
+      setLikePromptOpen(true);
       return;
     }
 
@@ -79,57 +79,71 @@ export default function BlogCard({
       onLikesUpdated?.(blog._id, serverLikes);
     } catch (error) {
       setLikes(previousLikes);
-      showToast({
-        type: "error",
-        message: getErrorMessage(error, "Could not update like."),
-      });
+      if (error?.response?.status !== 401) {
+        showToast({
+          type: "error",
+          message: getErrorMessage(error, "Could not update like."),
+        });
+      }
     } finally {
       setLikePending(false);
     }
   }
 
   const authorMeta = (
-    <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <Avatar name={authorName} imageUrl={author?.profileImageURL} size="sm" />
-        <div className="min-w-0">
-          {authorId && onAuthorSelect ? (
-            <button
-              type="button"
-              onClick={handleAuthorClick}
-              title={`Filter essays by ${authorName}`}
-              className="block max-w-full truncate text-left text-xs font-semibold text-ink transition hover:text-accent hover:underline cursor-pointer"
-            >
-              {authorName}
-            </button>
-          ) : (
-            <p className="truncate text-xs font-semibold text-ink">{authorName}</p>
-          )}
-          <p className="truncate text-xs text-ink-faint">
-            {formattedDate ? `${formattedDate} · ` : ""}
-            {readingTime}
-          </p>
+    <div>
+      <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Avatar name={authorName} imageUrl={author?.profileImageURL} size="sm" />
+          <div className="min-w-0">
+            {authorId && onAuthorSelect ? (
+              <button
+                type="button"
+                onClick={handleAuthorClick}
+                title={`Filter essays by ${authorName}`}
+                className="block max-w-full truncate text-left text-xs font-semibold text-ink transition hover:text-accent hover:underline cursor-pointer"
+              >
+                {authorName}
+              </button>
+            ) : (
+              <p className="truncate text-xs font-semibold text-ink">{authorName}</p>
+            )}
+            <p className="truncate text-xs text-ink-faint">
+              {formattedDate ? `${formattedDate} · ` : ""}
+              {readingTime}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-3">
+          <LikeButton
+            size="sm"
+            liked={likedByMe}
+            count={likes.length}
+            pending={likePending}
+            onToggle={handleToggleLike}
+            onCountClick={onOpenLikes ? () => onOpenLikes(blog) : undefined}
+            countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who appreciated "${blog.title}"`}
+          />
+
+          <Link
+            to={`/blogs/${blog._id}`}
+            className="text-xs font-medium text-accent transition hover:text-accent-hover"
+          >
+            Read →
+          </Link>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
-        <LikeButton
-          size="sm"
-          liked={likedByMe}
-          count={likes.length}
-          pending={likePending}
-          onToggle={handleToggleLike}
-          onCountClick={onOpenLikes ? () => onOpenLikes(blog) : undefined}
-          countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who appreciated "${blog.title}"`}
+      {!user?._id && likePromptOpen && (
+        <SignInPrompt
+          compact
+          className="mt-3"
+          message="Sign in to appreciate this essay."
+          notice="Sign in to like essays on Folio."
+          onDismiss={() => setLikePromptOpen(false)}
         />
-
-        <Link
-          to={`/blogs/${blog._id}`}
-          className="text-xs font-medium text-accent transition hover:text-accent-hover"
-        >
-          Read →
-        </Link>
-      </div>
+      )}
     </div>
   );
 

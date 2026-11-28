@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
 import {
   createCommentRequest,
   deleteCommentRequest,
@@ -19,6 +18,7 @@ import ConfirmModal from "../ui/ConfirmModal";
 import EmptyState from "../ui/EmptyState";
 import ErrorBanner from "../ui/ErrorBanner";
 import LikersModal from "../ui/LikersModal";
+import SignInPrompt from "../ui/SignInPrompt";
 import CommentForm from "./CommentForm";
 import CommentItem from "./CommentItem";
 
@@ -29,8 +29,6 @@ import CommentItem from "./CommentItem";
 export default function CommentSection({ blogId, blogAuthorId }) {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const navigate = useNavigate();
-  const location = useLocation();
 
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -38,6 +36,7 @@ export default function CommentSection({ blogId, blogAuthorId }) {
   const [retryTick, setRetryTick] = useState(0);
 
   const [composerOpen, setComposerOpen] = useState(false);
+  const [composerAuthPrompt, setComposerAuthPrompt] = useState(false);
   const [commentForLikers, setCommentForLikers] = useState(null);
   const [pendingLikeIds, setPendingLikeIds] = useState(() => new Set());
   const [commentToDelete, setCommentToDelete] = useState(null);
@@ -77,15 +76,16 @@ export default function CommentSection({ blogId, blogAuthorId }) {
 
   function handleOpenComposer() {
     if (!user?._id) {
-      navigate("/login", { state: { from: location } });
+      setComposerAuthPrompt(true);
       return;
     }
+    setComposerAuthPrompt(false);
     setComposerOpen(true);
   }
 
   async function handleCreateComment(content, parentComment = null) {
     if (!user?._id) {
-      navigate("/login", { state: { from: location } });
+      setComposerAuthPrompt(true);
       return;
     }
 
@@ -166,7 +166,6 @@ export default function CommentSection({ blogId, blogAuthorId }) {
 
   async function handleToggleCommentLike(commentId) {
     if (!user?._id) {
-      navigate("/login", { state: { from: location } });
       return;
     }
 
@@ -208,10 +207,12 @@ export default function CommentSection({ blogId, blogAuthorId }) {
           item._id === commentId ? { ...item, likes: previousLikes } : item
         )
       );
-      showToast({
-        type: "error",
-        message: getErrorMessage(err, "Could not update comment like."),
-      });
+      if (err?.response?.status !== 401) {
+        showToast({
+          type: "error",
+          message: getErrorMessage(err, "Could not update comment like."),
+        });
+      }
     } finally {
       setPendingLikeIds((prev) => {
         const next = new Set(prev);
@@ -266,6 +267,16 @@ export default function CommentSection({ blogId, blogAuthorId }) {
           </span>
         </Button>
       </div>
+
+      {/* Inline Sign-In Prompt for Logged-Out Visitors */}
+      {!user?._id && composerAuthPrompt && (
+        <SignInPrompt
+          className="mt-4"
+          message="Sign in to share a comment on this essay."
+          notice="Sign in to post comments and join the discussion."
+          onDismiss={() => setComposerAuthPrompt(false)}
+        />
+      )}
 
       {/* Compact Modal Comment Composer */}
       <CommentForm

@@ -6,11 +6,11 @@ const commentController = require("../controllers/comment.controller");
 
 commentRouter.get("/my-comments", authMiddleware, commentController.getMyComments);
 commentRouter.post("/:blogId", authMiddleware, writeLimiter, commentController.createComment);
-commentRouter.get("/:blogId", authMiddleware, commentController.getAllComments);
+commentRouter.get("/:blogId", commentController.getAllComments);
 commentRouter.delete("/:commentId", authMiddleware, writeLimiter, commentController.deleteComment);
 commentRouter.put("/:commentId", authMiddleware, writeLimiter, commentController.updateComment);
-commentRouter.get("/:commentId/replies", authMiddleware, commentController.getReplies);
-commentRouter.get("/:commentId/likes", authMiddleware, commentController.getCommentLikes);
+commentRouter.get("/:commentId/replies", commentController.getReplies);
+commentRouter.get("/:commentId/likes", commentController.getCommentLikes);
 commentRouter.post("/:commentId/like", authMiddleware, writeLimiter, commentController.toggleCommentLike);
 
 module.exports = commentRouter;

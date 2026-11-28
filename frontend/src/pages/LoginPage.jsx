@@ -66,7 +66,9 @@ export default function LoginPage() {
       });
 
       const from = location.state?.from;
-      const redirectTo = from ? `${from.pathname}${from.search || ""}` : "/";
+      const redirectTo = from
+        ? `${from.pathname}${from.search || ""}${from.hash || ""}`
+        : "/";
       navigate(redirectTo, { replace: true });
     } catch (error) {
       setServerError(getErrorMessage(error, "Unable to sign in. Please try again."));
@@ -78,7 +80,7 @@ export default function LoginPage() {
   return (
     <AuthEditorialShell
       title="Welcome back"
-      subtitle="Sign in with your Folio account to read essays, publish drafts, and join the conversation."
+      subtitle="Sign in with your Folio account to publish essays, share perspectives, and join the conversation."
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {infoNotice && (

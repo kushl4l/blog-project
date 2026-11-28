@@ -22,10 +22,11 @@ function parsePositiveInt(value, fallback) {
 }
 
 /**
- * Authenticated Editorial Feed (`GET /blog`).
+ * Public Editorial Feed (`GET /blog`).
  *
- * Syncs `page`, `limit`, `search`, and `author` with URL query parameters so
- * shared links, page refreshes, and browser Back/Forward navigation preserve state.
+ * Accessible without authentication so visitors can read, search, filter by author,
+ * and paginate through published essays. Syncs `page`, `limit`, `search`, and `author`
+ * with URL query parameters so shared links and Back/Forward navigation preserve state.
  */
 export default function HomePage() {
   const { user } = useAuth();
@@ -349,9 +350,13 @@ export default function HomePage() {
                 <Button variant="secondary" onClick={() => handlePageChange(1)}>
                   Go to Page 1
                 </Button>
-              ) : (
+              ) : user?._id ? (
                 <Link to="/create">
                   <Button>Write the First Essay</Button>
+                </Link>
+              ) : (
+                <Link to="/login" state={{ from: { pathname: "/create" } }}>
+                  <Button>Sign in to Write</Button>
                 </Link>
               )
             }

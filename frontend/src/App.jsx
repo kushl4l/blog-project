@@ -26,11 +26,13 @@ export default function App() {
               <Route path="/signup" element={<SignupPage />} />
             </Route>
 
-            {/* Protected routes (require valid HTTP-only JWT cookie verified via GET /user/me) */}
-            <Route element={<ProtectedRoute />}>
-              <Route element={<AppLayout />}>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/blogs/:id" element={<BlogDetailPage />} />
+            {/* Public editorial routes (readable while logged out) */}
+            <Route element={<AppLayout />}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/blogs/:id" element={<BlogDetailPage />} />
+
+              {/* Protected routes (require valid HTTP-only JWT cookie verified via GET /user/me) */}
+              <Route element={<ProtectedRoute />}>
                 <Route path="/create" element={<CreateBlogPage />} />
                 <Route path="/edit/:id" element={<EditBlogPage />} />
                 <Route path="/my-blogs" element={<MyBlogsPage />} />

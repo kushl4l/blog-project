@@ -3,7 +3,7 @@ import Navbar from "./Navbar";
 import Footer from "./Footer";
 
 /**
- * Shared layout shell for authenticated pages.
+ * Shared layout shell across public editorial pages and authenticated workspace routes.
  */
 export default function AppLayout() {
   return (

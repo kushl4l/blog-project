@@ -3,6 +3,7 @@ import { formatEditorialDateTime } from "../../utils/formatDate";
 import Avatar from "../ui/Avatar";
 import Button from "../ui/Button";
 import LikeButton from "../ui/LikeButton";
+import SignInPrompt from "../ui/SignInPrompt";
 import ReplyForm from "./ReplyForm";
 
 const MAX_INDENT_DEPTH = 2;
@@ -26,6 +27,7 @@ export default function CommentItem({
   onRequestDelete,
 }) {
   const [replyOpen, setReplyOpen] = useState(false);
+  const [likePromptOpen, setLikePromptOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(comment.content || "");
   const [editError, setEditError] = useState("");
@@ -190,7 +192,14 @@ export default function CommentItem({
             liked={likedByMe}
             count={likes.length}
             pending={isLikePending}
-            onToggle={() => onToggleLike(comment._id)}
+            onToggle={() => {
+              if (!currentUserId) {
+                setLikePromptOpen(true);
+                return;
+              }
+              setLikePromptOpen(false);
+              onToggleLike(comment._id);
+            }}
             onCountClick={onOpenLikes ? () => onOpenLikes(comment) : undefined}
             countAriaLabel={`View ${likes.length} ${likes.length === 1 ? "person" : "people"} who liked comment by ${authorName}`}
           />
@@ -230,14 +239,34 @@ export default function CommentItem({
         </div>
       )}
 
-      {/* Inline Reply Composer */}
-      {replyOpen && (
-        <ReplyForm
-          parentAuthorName={authorName}
-          onSubmit={handlePostReply}
-          onCancel={() => setReplyOpen(false)}
+      {/* Inline Like Sign-In Prompt */}
+      {!currentUserId && likePromptOpen && (
+        <SignInPrompt
+          compact
+          className="mt-3"
+          message="Sign in to like comments."
+          notice="Sign in to like comments and participate in the discussion."
+          onDismiss={() => setLikePromptOpen(false)}
         />
       )}
+
+      {/* Inline Reply Composer or Sign-In Prompt */}
+      {replyOpen &&
+        (currentUserId ? (
+          <ReplyForm
+            parentAuthorName={authorName}
+            onSubmit={handlePostReply}
+            onCancel={() => setReplyOpen(false)}
+          />
+        ) : (
+          <SignInPrompt
+            compact
+            className="mt-3"
+            message={`Sign in to reply to ${authorName}.`}
+            notice="Sign in to reply to comments on Folio."
+            onDismiss={() => setReplyOpen(false)}
+          />
+        ))}
 
       {/* Recursive Child Replies */}
       {hasReplies && (
