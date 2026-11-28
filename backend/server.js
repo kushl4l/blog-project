@@ -1,13 +1,22 @@
+
 require("dotenv").config();
-const app=require("./app");
-const connectToDB=require("./config/database");
 
-const url="mongodb://127.0.0.1:27017/blog-project";
+const app = require("./app");
+const connectToDB = require("./config/database");
 
-connectToDB(url);
+const PORT = process.env.PORT || 8000;
 
-app.listen(8000,()=>{
-    console.log("Server is running on port 8000");
-    
-});
+const startServer = async () => {
+    try {
+        await connectToDB(process.env.MONGO_URI);
 
+        app.listen(PORT, () => {
+            console.log(`Server is running on port ${PORT}`);
+        });
+    } catch (err) {
+        console.error("Failed to start server:", err);
+        process.exit(1);
+    }
+};
+
+startServer();

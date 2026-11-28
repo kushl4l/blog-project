@@ -6,8 +6,8 @@ async function handleSignUp(req,res){
     try{
 
     
-    const{fullName,email,password,role,}=req.body;
-    if(!fullName||!email||!password||!role) {
+    const{fullName,email,password}=req.body;
+    if(!fullName||!email||!password) {
         return res.status(400).json("Provide complete details");
     }
 
@@ -19,7 +19,7 @@ async function handleSignUp(req,res){
         fullName:fullName,
         email:email,
         password:hashedPassword,
-        role:role
+        
     });
 
     return res.status(200).json({
@@ -85,7 +85,33 @@ async function handleLogIn(req,res) {
     
 }
 
+async function getMe(req,res){
+    const user = await USER.findById(req.user._id)
+    .select("-password");
+
+    return res.status(200).json({
+        success:true,
+        user
+    });
+    
+
+}
+
+async function logOut(req, res) {
+    res.clearCookie("token", {
+        httpOnly: true,
+        secure: false
+    });
+
+    return res.status(200).json({
+        success: true,
+        message: "Logged out successfully"
+    });
+}
+
 module.exports={
     handleSignUp,
-    handleLogIn
+    handleLogIn,
+    getMe,
+    logOut
 }
