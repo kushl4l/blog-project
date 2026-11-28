@@ -1,34 +1,55 @@
-const jwt=require("jsonwebtoken");
-const USER=require("../models/user.model");
+const jwt = require("jsonwebtoken");
+const USER = require("../models/user.model");
 
+async function authMiddleware(req, res, next) {
+    try {
+        const token = req.cookies?.token;
+        if (!token || typeof token !== "string") {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized access"
+            });
+        }
 
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET is not configured");
+        }
 
-async function authMiddleware(req,res,next){
-    try{
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (!decoded?.userId) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid authentication token"
+            });
+        }
 
-        const token=req.cookies.token;
-        if(!token) return res.status(401).json({
-            message:"Unauthorized access"
-        });
+        const user = await USER.findById(decoded.userId).select("-password");
+        if (!user) {
+            return res.status(401).json({
+                success: false,
+                message: "User not found"
+            });
+        }
 
-        const decoded=jwt.verify(token,process.env.JWT_SECRET);
-        const user= await USER.findById(decoded.userId);
-        if(!user) return res.status(401).json({
-            message:"User not found"
-        });
+        req.user = user;
+        return next();
+    } catch (err) {
+        if (err.name === "TokenExpiredError") {
+            return res.status(401).json({
+                success: false,
+                message: "Session expired. Please sign in again."
+            });
+        }
 
-        req.user=user;
-        next();
+        if (err.name === "JsonWebTokenError" || err.name === "NotBeforeError") {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid authentication token"
+            });
+        }
 
-
-    } catch(err){
-        console.log(err);
-        return res.status(500).json({
-            message:"Internal server error"
-        });
-        
+        return next(err);
     }
-
 }
 
-module.exports=authMiddleware;
+module.exports = authMiddleware;

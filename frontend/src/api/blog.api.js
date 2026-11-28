@@ -2,15 +2,6 @@ import apiClient from "./axios";
 import { sanitizeBlog, sanitizeUser } from "../utils/sanitize";
 
 /**
- * Escapes RegExp metacharacters so user search queries containing characters
- * like `+`, `(`, `[`, or `?` match literally in MongoDB `$regex` instead of
- * throwing a 500 invalid-regex error on the backend.
- */
-export function escapeSearchRegex(input = "") {
-  return input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/**
  * Blog API service matching `backend/routes/blog.routes.js`.
  *
  * Integrated endpoints:
@@ -21,8 +12,9 @@ export function escapeSearchRegex(input = "") {
  * - PUT    /blog/:id      (update own blog via multipart/form-data)
  * - DELETE /blog/:id      (delete own blog and its Cloudinary image)
  *
- * Every blog returned is passed through `sanitizeBlog` so author password hashes
- * exposed by `GET /blog` are stripped immediately before entering React state.
+ * Search regex escaping is performed authoritatively on the backend, so raw
+ * trimmed search terms are sent directly to avoid double-escaping symbols like `C++`.
+ * Every blog returned is passed through `sanitizeBlog` as defense-in-depth.
  */
 
 export async function getAllBlogs({
@@ -35,7 +27,7 @@ export async function getAllBlogs({
 
   const trimmedSearch = search.trim();
   if (trimmedSearch) {
-    params.search = escapeSearchRegex(trimmedSearch);
+    params.search = trimmedSearch;
   }
 
   const trimmedAuthor = author.trim();
