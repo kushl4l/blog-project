@@ -1,19 +1,42 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { toggleBlogLikeRequest } from "../../api/blog.api";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
+import { getErrorMessage } from "../../utils/error";
 import {
   createExcerpt,
   estimateReadingTime,
   formatEditorialDate,
 } from "../../utils/formatDate";
 import Avatar from "../ui/Avatar";
+import LikeButton from "../ui/LikeButton";
 
 /**
  * Editorial Blog Card supporting two layouts:
  * - `featured`: Wide lead story layout for the newest essay on Page 1.
  * - `default`: Balanced grid card for the main editorial collection.
  */
-export default function BlogCard({ blog, variant = "default", onAuthorSelect }) {
+export default function BlogCard({
+  blog,
+  variant = "default",
+  onAuthorSelect,
+  onLikesUpdated,
+}) {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [imageFailed, setImageFailed] = useState(false);
+  const [likes, setLikes] = useState(() =>
+    Array.isArray(blog?.likes) ? blog.likes : []
+  );
+  const [likePending, setLikePending] = useState(false);
+
+  useEffect(() => {
+    setLikes(Array.isArray(blog?.likes) ? blog.likes : []);
+  }, [blog?.likes]);
 
   const author = blog?.createdBy;
   const authorName = author?.fullName || "Anonymous Writer";
@@ -22,10 +45,45 @@ export default function BlogCard({ blog, variant = "default", onAuthorSelect }) 
   const readingTime = estimateReadingTime(blog?.body);
   const hasCoverImage = Boolean(blog?.coverImageURL) && !imageFailed;
   const excerpt = createExcerpt(blog?.body, variant === "featured" ? 210 : 140);
+  const likedByMe = Boolean(user?._id && likes.includes(user._id));
 
   function handleAuthorClick() {
     if (authorId && typeof onAuthorSelect === "function") {
       onAuthorSelect(authorId, authorName);
+    }
+  }
+
+  async function handleToggleLike() {
+    if (!user?._id) {
+      navigate("/login", { state: { from: location } });
+      return;
+    }
+
+    if (likePending || !blog?._id) return;
+
+    const previousLikes = likes;
+    const optimisticLikes = likedByMe
+      ? previousLikes.filter((id) => id !== user._id)
+      : [...previousLikes, user._id];
+
+    setLikePending(true);
+    setLikes(optimisticLikes);
+
+    try {
+      const result = await toggleBlogLikeRequest(blog._id);
+      const serverLikes = Array.isArray(result.blog?.likes)
+        ? result.blog.likes
+        : optimisticLikes;
+      setLikes(serverLikes);
+      onLikesUpdated?.(blog._id, serverLikes);
+    } catch (error) {
+      setLikes(previousLikes);
+      showToast({
+        type: "error",
+        message: getErrorMessage(error, "Could not update like."),
+      });
+    } finally {
+      setLikePending(false);
     }
   }
 
@@ -39,7 +97,7 @@ export default function BlogCard({ blog, variant = "default", onAuthorSelect }) 
               type="button"
               onClick={handleAuthorClick}
               title={`Filter essays by ${authorName}`}
-              className="block max-w-full truncate text-left text-xs font-semibold text-ink transition hover:text-accent hover:underline"
+              className="block max-w-full truncate text-left text-xs font-semibold text-ink transition hover:text-accent hover:underline cursor-pointer"
             >
               {authorName}
             </button>
@@ -53,12 +111,22 @@ export default function BlogCard({ blog, variant = "default", onAuthorSelect }) 
         </div>
       </div>
 
-      <Link
-        to={`/blogs/${blog._id}`}
-        className="shrink-0 text-xs font-medium text-accent transition hover:text-accent-hover"
-      >
-        Read →
-      </Link>
+      <div className="flex shrink-0 items-center gap-3">
+        <LikeButton
+          size="sm"
+          liked={likedByMe}
+          count={likes.length}
+          pending={likePending}
+          onToggle={handleToggleLike}
+        />
+
+        <Link
+          to={`/blogs/${blog._id}`}
+          className="text-xs font-medium text-accent transition hover:text-accent-hover"
+        >
+          Read →
+        </Link>
+      </div>
     </div>
   );
 

@@ -83,8 +83,8 @@ export default function Navbar() {
           <NavLink to="/my-blogs" className={navLinkClass}>
             My Essays
           </NavLink>
-          <NavLink to="/profile" className={navLinkClass}>
-            Profile
+          <NavLink to="/activity" className={navLinkClass}>
+            Activity
           </NavLink>
         </nav>
 
@@ -145,12 +145,12 @@ export default function Navbar() {
 
                 <div className="py-1">
                   <Link
-                    to="/profile"
+                    to="/activity"
                     role="menuitem"
                     onClick={() => setMenuOpen(false)}
                     className="block rounded-lg px-3 py-2 text-sm text-ink-muted transition hover:bg-surface-subtle hover:text-ink"
                   >
-                    Profile & Activity
+                    Activity &amp; Comments
                   </Link>
                   <Link
                     to="/my-blogs"
@@ -257,7 +257,7 @@ export default function Navbar() {
               My Essays
             </NavLink>
             <NavLink
-              to="/profile"
+              to="/activity"
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
                 `rounded-lg px-3 py-2 text-sm font-medium ${
@@ -267,7 +267,7 @@ export default function Navbar() {
                 }`
               }
             >
-              Profile
+              Activity
             </NavLink>
             <button
               type="button"

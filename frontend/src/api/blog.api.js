@@ -135,3 +135,19 @@ export async function deleteBlogRequest(id) {
     message: data?.message || "Blog deleted successfully",
   };
 }
+
+/**
+ * Toggles like/unlike for an essay (`POST /blog/:id/like`).
+ * Note: The returned `blog.createdBy` is an unpopulated ObjectId string,
+ * so callers should merge `likes` rather than overwriting populated author info.
+ */
+export async function toggleBlogLikeRequest(id) {
+  const { data } = await apiClient.post(`/blog/${id}/like`);
+
+  return {
+    success: Boolean(data?.success),
+    message: data?.message || "",
+    totalLikes: Number(data?.totalLikes ?? data?.blog?.likes?.length ?? 0),
+    blog: sanitizeBlog(data?.blog),
+  };
+}

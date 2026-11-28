@@ -66,8 +66,15 @@ Open `http://localhost:5173`.
 - **Ownership & Confirmation Guards**: `EditBlogPage` verifies `blog.createdBy._id === user._id` before rendering the editor, and `BlogDetailPage` / `MyBlogsPage` require confirmation through `ConfirmModal` before calling `DELETE /blog/:id`.
 - **My Essays Sorting**: Because `GET /blog/my-blogs` returns essays without sorting, `getMyBlogsRequest` sorts them newest-first (`createdAt` descending) before returning to state.
 
-### 6. Required Backend Security & Production Notes
+### 6. Likes, Nested Comments & Activity (Milestone 4)
+- **Optimistic Likes (`LikeButton.jsx`)**: Both essay cards/reader (`POST /blog/:id/like`) and comments (`POST /comment/:commentId/like`) update likes optimistically with rollback on failure and per-item pending locks to prevent duplicate requests.
+- **Preserving Populated Authors on Mutations**: Because `toggleBlogLike`, `toggleCommentLike`, `createComment`, and `updateComment` return unpopulated `createdBy` IDs, `BlogDetailPage` and `CommentSection` preserve populated author details or hydrate from `AuthContext`.
+- **Nested Reply Tree (`src/utils/commentTree.js`)**: Converts the flat `GET /comment/:blogId` array into a multi-level comment tree using `parentComment` (newest-first root comments, chronological replies), handles missing/orphaned parent comments safely, and caps indentation cleanly so deep threads stay readable on mobile.
+- **Account Activity (`/activity` — `ActivityPage.jsx`)**: Displays member details, links to My Essays, and recent comments from `GET /comment/my-comments`, gracefully handling deleted parent essays (`comment.blog === null`).
+
+### 7. Required Backend Security & Production Notes
 > **Flagged for Pre-Deployment Backend Fix (Backend left untouched per project rules):**
 1. **`GET /blog` exposes author `password` hashes**: `Blog.find().populate("createdBy")` omits `.select("-password")`. The frontend immediately strips unsafe fields in `src/utils/sanitize.js` (`sanitizeUser`), never displaying or storing `password`, but `.populate("createdBy", "fullName email role")` should be added on the backend before production deployment.
 2. **Expired/invalid JWT returns `500` instead of `401`**: `authMiddleware` catches `jwt.verify()` errors in a generic `catch` block returning `500`. Returning `401` for `JsonWebTokenError` / `TokenExpiredError` is recommended before deployment.
-3. **Production Deployment CORS / Cookie Origin**: Host frontend and backend behind a single origin reverse proxy (e.g., `/api` rewrite), or configure `cors({ origin, credentials: true })` and `sameSite: "none", secure: true` if deployed across separate domains.
+3. **`DELETE /blog/:id` leaves orphaned comments**: Deleting a blog removes the `Blog` document and Cloudinary image, but leaves `Comment` documents referencing that blog. `GET /comment/my-comments` therefore returns `blog: null` for those comments (handled safely in `ActivityPage.jsx`).
+4. **Production Deployment CORS / Cookie Origin**: Host frontend and backend behind a single origin reverse proxy (e.g., `/api` rewrite), or configure `cors({ origin, credentials: true })` and `sameSite: "none", secure: true` if deployed across separate domains.

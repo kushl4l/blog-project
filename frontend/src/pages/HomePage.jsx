@@ -218,6 +218,15 @@ export default function HomePage() {
     updateParams({ limit: nextLimit, page: 1 });
   }
 
+  function handleBlogLikesUpdated(blogId, nextLikes) {
+    setFeedState((prev) => ({
+      ...prev,
+      blogs: prev.blogs.map((item) =>
+        item._id === blogId ? { ...item, likes: nextLikes } : item
+      ),
+    }));
+  }
+
   const hasActiveFilter = Boolean(searchParam || authorParam);
   const showFeaturedLead =
     page === 1 && !hasActiveFilter && feedState.blogs.length > 0;
@@ -352,6 +361,7 @@ export default function HomePage() {
                 blog={featuredBlog}
                 variant="featured"
                 onAuthorSelect={handleAuthorSelect}
+                onLikesUpdated={handleBlogLikesUpdated}
               />
             )}
 
@@ -362,6 +372,7 @@ export default function HomePage() {
                     key={blog._id}
                     blog={blog}
                     onAuthorSelect={handleAuthorSelect}
+                    onLikesUpdated={handleBlogLikesUpdated}
                   />
                 ))}
               </div>

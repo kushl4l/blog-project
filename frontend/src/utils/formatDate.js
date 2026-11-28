@@ -15,6 +15,21 @@ export function formatEditorialDate(isoString) {
   }).format(date);
 }
 
+export function formatEditorialDateTime(isoString) {
+  if (!isoString) return "";
+
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export function estimateReadingTime(bodyText = "") {
   const words = bodyText.trim().split(/\s+/).filter(Boolean).length;
   const minutes = Math.max(1, Math.ceil(words / 200));

@@ -1,15 +1,15 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/layout/AppLayout";
 import ProtectedRoute from "./components/routing/ProtectedRoute";
 import PublicOnlyRoute from "./components/routing/PublicOnlyRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
+import ActivityPage from "./pages/ActivityPage";
 import BlogDetailPage from "./pages/BlogDetailPage";
 import CreateBlogPage from "./pages/CreateBlogPage";
 import EditBlogPage from "./pages/EditBlogPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
-import MilestonePlaceholderPage from "./pages/MilestonePlaceholderPage";
 import MyBlogsPage from "./pages/MyBlogsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import SignupPage from "./pages/SignupPage";
@@ -34,16 +34,8 @@ export default function App() {
                 <Route path="/create" element={<CreateBlogPage />} />
                 <Route path="/edit/:id" element={<EditBlogPage />} />
                 <Route path="/my-blogs" element={<MyBlogsPage />} />
-                <Route
-                  path="/profile"
-                  element={
-                    <MilestonePlaceholderPage
-                      title="Profile & Activity"
-                      milestone="Milestone 4"
-                      description="Member profile details, authored essays, and comment activity."
-                    />
-                  }
-                />
+                <Route path="/activity" element={<ActivityPage />} />
+                <Route path="/profile" element={<Navigate to="/activity" replace />} />
               </Route>
             </Route>
 

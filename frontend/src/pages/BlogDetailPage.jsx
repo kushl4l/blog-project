@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { deleteBlogRequest, getBlogById } from "../api/blog.api";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+  deleteBlogRequest,
+  getBlogById,
+  toggleBlogLikeRequest,
+} from "../api/blog.api";
+import CommentSection from "../components/comment/CommentSection";
 import PageContainer from "../components/layout/PageContainer";
 import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
 import ConfirmModal from "../components/ui/ConfirmModal";
 import EmptyState from "../components/ui/EmptyState";
 import ErrorBanner from "../components/ui/ErrorBanner";
+import LikeButton from "../components/ui/LikeButton";
 import { BlogDetailSkeleton } from "../components/ui/Skeletons";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -17,13 +23,15 @@ import { estimateReadingTime, formatEditorialDate } from "../utils/formatDate";
  * Single Blog Reader Page (`GET /blog/:id`).
  *
  * Renders full essay typography, cover image, author attribution,
- * publication date, owner-only Edit/Delete actions, and graceful 400/404/network error states.
+ * publication date, optimistic like toggle (`POST /blog/:id/like`),
+ * owner-only Edit/Delete actions, and nested comments/replies (`CommentSection`).
  */
 export default function BlogDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [blog, setBlog] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -32,6 +40,7 @@ export default function BlogDetailPage() {
   const [imageFailed, setImageFailed] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
 
+  const [likePending, setLikePending] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -68,6 +77,42 @@ export default function BlogDetailPage() {
       isCancelled = true;
     };
   }, [id, retryTick]);
+
+  async function handleToggleLike() {
+    if (!user?._id) {
+      navigate("/login", { state: { from: location } });
+      return;
+    }
+
+    if (likePending || !blog?._id) return;
+
+    const previousLikes = Array.isArray(blog.likes) ? blog.likes : [];
+    const alreadyLiked = previousLikes.includes(user._id);
+    const optimisticLikes = alreadyLiked
+      ? previousLikes.filter((uid) => uid !== user._id)
+      : [...previousLikes, user._id];
+
+    setLikePending(true);
+    setBlog((prev) => (prev ? { ...prev, likes: optimisticLikes } : prev));
+
+    try {
+      const result = await toggleBlogLikeRequest(blog._id);
+      const serverLikes = Array.isArray(result.blog?.likes)
+        ? result.blog.likes
+        : optimisticLikes;
+
+      // Preserve populated `createdBy` while reconciling authoritative likes array
+      setBlog((prev) => (prev ? { ...prev, likes: serverLikes } : prev));
+    } catch (err) {
+      setBlog((prev) => (prev ? { ...prev, likes: previousLikes } : prev));
+      showToast({
+        type: "error",
+        message: getErrorMessage(err, "Could not update like."),
+      });
+    } finally {
+      setLikePending(false);
+    }
+  }
 
   async function handleConfirmDelete() {
     if (!blog?._id) return;
@@ -143,6 +188,9 @@ export default function BlogDetailPage() {
   const readingTime = estimateReadingTime(blog?.body);
   const hasCoverImage = Boolean(blog?.coverImageURL) && !imageFailed;
 
+  const likes = Array.isArray(blog?.likes) ? blog.likes : [];
+  const likedByMe = Boolean(user?._id && likes.includes(user._id));
+
   // Split multi-paragraph plain text safely on blank lines for editorial rhythm.
   const paragraphs = (blog?.body || "")
     .split(/\n{2,}/)
@@ -193,7 +241,7 @@ export default function BlogDetailPage() {
             {blog.title}
           </h1>
 
-          {/* Author & Publication Metadata */}
+          {/* Author, Publication & Like Metadata */}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-y border-hairline py-4">
             <div className="flex items-center gap-3">
               <Avatar
@@ -221,15 +269,24 @@ export default function BlogDetailPage() {
               </div>
             </div>
 
-            {authorId && (
-              <Link
-                to={`/?author=${authorId}`}
-                state={{ authorName }}
-                className="rounded-lg border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-surface-subtle"
-              >
-                More from this author
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <LikeButton
+                liked={likedByMe}
+                count={likes.length}
+                pending={likePending}
+                onToggle={handleToggleLike}
+              />
+
+              {authorId && (
+                <Link
+                  to={`/?author=${authorId}`}
+                  state={{ authorName }}
+                  className="rounded-lg border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-surface-subtle"
+                >
+                  More from this author
+                </Link>
+              )}
+            </div>
           </div>
         </header>
 
@@ -263,8 +320,23 @@ export default function BlogDetailPage() {
           )}
         </div>
 
+        {/* End-of-Essay Appreciation Bar */}
+        <div className="mx-auto mt-12 flex max-w-[68ch] items-center justify-between gap-4 border-t border-hairline pt-6">
+          <p className="text-xs text-ink-muted">
+            {likedByMe
+              ? "You appreciated this essay."
+              : "Enjoyed reading this piece?"}
+          </p>
+          <LikeButton
+            liked={likedByMe}
+            count={likes.length}
+            pending={likePending}
+            onToggle={handleToggleLike}
+          />
+        </div>
+
         {/* Author End-Note */}
-        <footer className="mt-14 rounded-2xl border border-hairline bg-surface p-6 shadow-card">
+        <footer className="mt-10 rounded-2xl border border-hairline bg-surface p-6 shadow-card">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3.5">
               <Avatar
@@ -301,6 +373,9 @@ export default function BlogDetailPage() {
             </div>
           </div>
         </footer>
+
+        {/* Comments & Nested Replies */}
+        <CommentSection blogId={blog._id} blogAuthorId={authorId} />
       </article>
 
       <ConfirmModal
