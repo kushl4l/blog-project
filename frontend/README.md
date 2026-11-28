@@ -36,9 +36,9 @@ Open `http://localhost:5173`.
 
 ---
 
-## Architecture & Learning Notes (Milestone 1)
+## Architecture & Learning Notes
 
-### 1. Cookie-Based Authentication & Session Hydration
+### 1. Cookie-Based Authentication & Session Hydration (Milestone 1)
 - The backend signs a JWT inside an **HTTP-only cookie** named `token` on `POST /user/login`. Browser JavaScript cannot read HTTP-only cookies via `document.cookie` (protecting against XSS).
 - **Why we hydrate with `GET /user/me`**:
   - `POST /user/login` returns `{ message, user: { fullName, email, role } }` (omitting `_id`).
@@ -53,7 +53,13 @@ Open `http://localhost:5173`.
 - All `/blog/*` and `/comment/*` endpoints use `authMiddleware`.
 - `ProtectedRoute` waits for `AuthContext` hydration (`loading` state) and redirects unauthenticated visitors to `/login` before any blog page renders or fires API requests.
 
-### 4. Required Backend Security & Production Notes
+### 4. Editorial Feed, Search, Author Filtering & Reader (Milestone 2)
+- **`src/api/blog.api.js`** integrates `GET /blog` (supporting `page`, `limit`, `search`, and `author`) and `GET /blog/:id`.
+- **URL-Synced Query State (`useSearchParams`)**: `HomePage` stores `page`, `limit`, `search`, and `author` directly in URL search params, making links shareable and preserving state across browser reloads and Back/Forward navigation.
+- **Debounced & Regex-Safe Search**: `useDebounce` delays search requests by 350ms while typing, and `escapeSearchRegex` escapes RegExp metacharacters so literal symbols like `C++` or `(draft)` do not crash MongoDB's `$regex` query.
+- **Sanitized Author Data**: Every blog returned by `GET /blog` and `GET /blog/:id` passes through `sanitizeBlog` (`src/utils/sanitize.js`) so password hashes exposed by `GET /blog` are immediately stripped and never stored in React state.
+
+### 5. Required Backend Security & Production Notes
 > **Flagged for Pre-Deployment Backend Fix (Backend left untouched per project rules):**
 1. **`GET /blog` exposes author `password` hashes**: `Blog.find().populate("createdBy")` omits `.select("-password")`. The frontend immediately strips unsafe fields in `src/utils/sanitize.js` (`sanitizeUser`), never displaying or storing `password`, but `.populate("createdBy", "fullName email role")` should be added on the backend before production deployment.
 2. **Expired/invalid JWT returns `500` instead of `401`**: `authMiddleware` catches `jwt.verify()` errors in a generic `catch` block returning `500`. Returning `401` for `JsonWebTokenError` / `TokenExpiredError` is recommended before deployment.

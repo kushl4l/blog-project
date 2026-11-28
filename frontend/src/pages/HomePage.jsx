@@ -1,132 +1,378 @@
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { getAllBlogs } from "../api/blog.api";
+import BlogCard from "../components/blog/BlogCard";
+import Pagination from "../components/blog/Pagination";
+import SearchBar from "../components/blog/SearchBar";
 import PageContainer from "../components/layout/PageContainer";
-import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
+import EmptyState from "../components/ui/EmptyState";
+import ErrorBanner from "../components/ui/ErrorBanner";
+import { BlogCardSkeleton, FeaturedBlogSkeleton } from "../components/ui/Skeletons";
 import { useAuth } from "../context/AuthContext";
+import { useDebounce } from "../hooks/useDebounce";
+import { getErrorMessage } from "../utils/error";
+
+const ALLOWED_LIMITS = [6, 9, 12];
+
+function parsePositiveInt(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
 
 /**
- * Milestone 1 Authenticated Home Shell.
+ * Authenticated Editorial Feed (`GET /blog`).
  *
- * Only rendered after `ProtectedRoute` verifies an active HTTP-only cookie
- * session via `GET /user/me`. In Milestone 2, this page will render the live
- * editorial blog feed (`GET /blog`) with search and pagination.
+ * Syncs `page`, `limit`, `search`, and `author` with URL query parameters so
+ * shared links, page refreshes, and browser Back/Forward navigation preserve state.
  */
 export default function HomePage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const page = parsePositiveInt(searchParams.get("page"), 1);
+  const rawLimit = parsePositiveInt(searchParams.get("limit"), 6);
+  const limit = ALLOWED_LIMITS.includes(rawLimit) ? rawLimit : 6;
+  const searchParam = searchParams.get("search") || "";
+  const authorParam = searchParams.get("author") || "";
+
+  const [searchInput, setSearchInput] = useState(searchParam);
+  const debouncedSearch = useDebounce(searchInput, 350);
+
+  // Remembers friendly author display names across card/reader clicks.
+  const [authorNamesById, setAuthorNamesById] = useState(() => {
+    const initial = {};
+    if (authorParam && location.state?.authorName) {
+      initial[authorParam] = location.state.authorName;
+    }
+    return initial;
+  });
+
+  const [feedState, setFeedState] = useState({
+    blogs: [],
+    currentPage: page,
+    totalPages: 0,
+    totalBlogs: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retryTick, setRetryTick] = useState(0);
+
+  // Keep input synced when URL search param changes externally (e.g. browser Back button).
+  useEffect(() => {
+    setSearchInput(searchParam);
+  }, [searchParam]);
+
+  // Capture passed author name when arriving from BlogDetailPage.
+  useEffect(() => {
+    if (authorParam && location.state?.authorName) {
+      setAuthorNamesById((prev) => ({
+        ...prev,
+        [authorParam]: location.state.authorName,
+      }));
+    }
+  }, [authorParam, location.state]);
+
+  const updateParams = useCallback(
+    (updates) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+
+        Object.entries(updates).forEach(([key, value]) => {
+          if (value === undefined || value === null || value === "") {
+            next.delete(key);
+          } else {
+            next.set(key, String(value));
+          }
+        });
+
+        return next;
+      });
+    },
+    [setSearchParams]
+  );
+
+  // Push debounced search text into URL params once typing settles.
+  useEffect(() => {
+    if (debouncedSearch !== searchInput) return;
+
+    const trimmed = debouncedSearch.trim();
+    if (trimmed !== searchParam) {
+      updateParams({ search: trimmed, page: 1 });
+    }
+  }, [debouncedSearch, searchInput, searchParam, updateParams]);
+
+  // Fetch paginated blogs whenever query parameters change.
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function fetchFeed() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const result = await getAllBlogs({
+          page,
+          limit,
+          search: searchParam,
+          author: authorParam,
+        });
+
+        if (isCancelled) return;
+
+        setFeedState({
+          blogs: result.blogs,
+          currentPage: result.currentPage,
+          totalPages: result.totalPages,
+          totalBlogs: result.totalBlogs,
+        });
+
+        // Cache author full names from populated feed items for filter chips.
+        setAuthorNamesById((prev) => {
+          const next = { ...prev };
+          let changed = false;
+
+          result.blogs.forEach((blog) => {
+            const id = blog.createdBy?._id;
+            const fullName = blog.createdBy?.fullName;
+            if (id && fullName && next[id] !== fullName) {
+              next[id] = fullName;
+              changed = true;
+            }
+          });
+
+          return changed ? next : prev;
+        });
+      } catch (err) {
+        if (isCancelled) return;
+        setError(getErrorMessage(err, "Could not load essays right now."));
+      } finally {
+        if (!isCancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchFeed();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [page, limit, searchParam, authorParam, retryTick]);
+
+  const activeAuthorName = useMemo(() => {
+    if (!authorParam) return "";
+    if (user?._id && authorParam === user._id) return user.fullName;
+    return authorNamesById[authorParam] || "Selected Author";
+  }, [authorParam, authorNamesById, user]);
+
+  function handleSearchSubmit(event) {
+    event.preventDefault();
+    const trimmed = searchInput.trim();
+    if (trimmed !== searchParam) {
+      updateParams({ search: trimmed, page: 1 });
+    }
+  }
+
+  function handleClearSearch() {
+    setSearchInput("");
+    if (searchParam) {
+      updateParams({ search: "", page: 1 });
+    }
+  }
+
+  function handleAuthorSelect(authorId, authorName) {
+    if (!authorId) return;
+    if (authorName) {
+      setAuthorNamesById((prev) => ({ ...prev, [authorId]: authorName }));
+    }
+    updateParams({ author: authorId, page: 1 });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleToggleMyEssays() {
+    if (!user?._id) return;
+    if (authorParam === user._id) {
+      updateParams({ author: "", page: 1 });
+    } else {
+      updateParams({ author: user._id, page: 1 });
+    }
+  }
+
+  function handleClearAuthor() {
+    updateParams({ author: "", page: 1 });
+  }
+
+  function handleResetAllFilters() {
+    setSearchInput("");
+    updateParams({ search: "", author: "", page: 1 });
+  }
+
+  function handlePageChange(nextPage) {
+    updateParams({ page: nextPage });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleLimitChange(nextLimit) {
+    updateParams({ limit: nextLimit, page: 1 });
+  }
+
+  const hasActiveFilter = Boolean(searchParam || authorParam);
+  const showFeaturedLead =
+    page === 1 && !hasActiveFilter && feedState.blogs.length > 0;
+
+  const featuredBlog = showFeaturedLead ? feedState.blogs[0] : null;
+  const gridBlogs = showFeaturedLead ? feedState.blogs.slice(1) : feedState.blogs;
 
   return (
     <PageContainer className="animate-editorial-in">
-      {/* Editorial Masthead Intro */}
-      <section className="border-b border-hairline pb-8">
-        <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">
-          Authenticated Member Workspace · Milestone 1
-        </p>
-        <h1 className="mt-3 font-serif text-4xl leading-tight font-medium tracking-tight text-ink sm:text-5xl">
-          Welcome to Folio, {user?.fullName}.
-        </h1>
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-muted">
-          Your HTTP-only cookie session is active and hydrated via{" "}
-          <code className="rounded bg-surface-subtle px-1.5 py-0.5 text-xs text-ink">
-            GET /user/me
-          </code>
-          . Refresh the page to confirm your session persists across browser reloads.
-        </p>
+      {/* Editorial Feed Header */}
+      <section className="border-b border-hairline pb-7">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">
+              Folio · Editorial Dispatch
+            </p>
+            <h1 className="mt-2 font-serif text-4xl leading-tight font-medium tracking-tight text-ink sm:text-5xl">
+              {authorParam ? `Essays by ${activeAuthorName}` : "Latest Essays"}
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
+              {authorParam
+                ? "Browsing published pieces from this writer. Clear the filter anytime to return to the full journal."
+                : "Thoughtful long-form writing, engineering notes, and visual stories from the Folio community."}
+            </p>
+          </div>
+
+          {!loading && !error && (
+            <p className="shrink-0 text-xs font-medium text-ink-faint">
+              {feedState.totalBlogs}{" "}
+              {feedState.totalBlogs === 1 ? "published essay" : "published essays"}
+            </p>
+          )}
+        </div>
+
+        {/* Search & Author Filter Controls */}
+        <div className="mt-6">
+          <SearchBar
+            searchInput={searchInput}
+            onSearchInputChange={setSearchInput}
+            onSearchSubmit={handleSearchSubmit}
+            onClearSearch={handleClearSearch}
+            activeAuthorId={authorParam}
+            activeAuthorName={activeAuthorName}
+            currentUserId={user?._id}
+            onToggleMyEssays={handleToggleMyEssays}
+            onClearAuthor={handleClearAuthor}
+          />
+        </div>
       </section>
 
-      {/* Hydrated Session Card & Quick Navigation */}
-      <section className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-hairline bg-surface p-6 shadow-card lg:col-span-5">
-          <div className="flex items-center gap-4">
-            <Avatar
-              name={user?.fullName || "User"}
-              imageUrl={user?.profileImageURL}
-              size="lg"
-            />
-            <div className="min-w-0">
-              <span className="inline-block rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-accent uppercase">
-                {user?.role || "user"}
-              </span>
-              <h2 className="mt-1 truncate font-serif text-2xl font-medium text-ink">
-                {user?.fullName}
-              </h2>
-              <p className="truncate text-sm text-ink-muted">{user?.email}</p>
+      {/* Main Content States */}
+      <section className="mt-8">
+        {loading ? (
+          <div className="space-y-8" aria-busy="true" aria-label="Loading essays">
+            {page === 1 && !hasActiveFilter && <FeaturedBlogSkeleton />}
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: page === 1 && !hasActiveFilter ? 3 : 6 }).map(
+                (_, index) => (
+                  <BlogCardSkeleton key={index} />
+                )
+              )}
             </div>
           </div>
-
-          <dl className="mt-6 space-y-3 border-t border-hairline pt-5 text-sm">
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-ink-faint">Hydrated User ID</dt>
-              <dd className="truncate font-mono text-xs text-ink">{user?._id}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-ink-faint">Session Storage</dt>
-              <dd className="text-xs font-medium text-success">HTTP-only Cookie</dd>
-            </div>
-          </dl>
-
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/profile">
-              <Button variant="secondary" size="sm">
-                View Profile Shell
+        ) : error ? (
+          <div className="space-y-4">
+            <ErrorBanner message={error} />
+            <div className="flex flex-wrap gap-3">
+              <Button
+                variant="secondary"
+                onClick={() => setRetryTick((prev) => prev + 1)}
+              >
+                Try again
               </Button>
-            </Link>
-            <Button variant="ghost" size="sm" onClick={logout}>
-              Sign out
-            </Button>
+              {hasActiveFilter && (
+                <Button variant="ghost" onClick={handleResetAllFilters}>
+                  Reset search &amp; filters
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
+        ) : feedState.blogs.length === 0 ? (
+          <EmptyState
+            title={
+              hasActiveFilter
+                ? "No matching essays found"
+                : page > 1
+                ? "Nothing on this page"
+                : "No essays published yet"
+            }
+            description={
+              hasActiveFilter
+                ? "Try adjusting your search keywords or clearing the active author filter."
+                : page > 1
+                ? "You navigated past the available pages. Return to page 1 to browse published essays."
+                : "The editorial feed is quiet right now. Once essays are published, they will appear here."
+            }
+            icon={
+              <svg
+                className="h-6 w-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
+                />
+              </svg>
+            }
+            action={
+              hasActiveFilter ? (
+                <Button variant="secondary" onClick={handleResetAllFilters}>
+                  Clear all filters
+                </Button>
+              ) : page > 1 ? (
+                <Button variant="secondary" onClick={() => handlePageChange(1)}>
+                  Go to Page 1
+                </Button>
+              ) : null
+            }
+          />
+        ) : (
+          <div className="space-y-8">
+            {featuredBlog && (
+              <BlogCard
+                blog={featuredBlog}
+                variant="featured"
+                onAuthorSelect={handleAuthorSelect}
+              />
+            )}
 
-        {/* Upcoming Milestones Overview */}
-        <div className="rounded-2xl border border-hairline bg-surface p-6 shadow-card lg:col-span-7">
-          <h2 className="font-serif text-2xl font-medium text-ink">
-            Editorial Platform Roadmap
-          </h2>
-          <p className="mt-1.5 text-sm text-ink-muted">
-            Foundation, design system, routing, and authentication are wired up. The
-            remaining modules will be integrated cleanly over the next milestones:
-          </p>
+            {gridBlogs.length > 0 && (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {gridBlogs.map((blog) => (
+                  <BlogCard
+                    key={blog._id}
+                    blog={blog}
+                    onAuthorSelect={handleAuthorSelect}
+                  />
+                ))}
+              </div>
+            )}
 
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Link
-              to="/create"
-              className="group rounded-xl border border-hairline bg-paper p-4 transition hover:border-hairline-strong hover:bg-surface-subtle"
-            >
-              <p className="text-xs font-semibold text-accent uppercase">Milestone 2</p>
-              <p className="mt-1 font-medium text-ink group-hover:underline">
-                Feed, Search, Pagination &amp; Reader
-              </p>
-              <p className="mt-1 text-xs text-ink-faint">
-                Connects GET /blog and GET /blog/:id with sanitized author data.
-              </p>
-            </Link>
-
-            <Link
-              to="/my-blogs"
-              className="group rounded-xl border border-hairline bg-paper p-4 transition hover:border-hairline-strong hover:bg-surface-subtle"
-            >
-              <p className="text-xs font-semibold text-accent uppercase">Milestone 3</p>
-              <p className="mt-1 font-medium text-ink group-hover:underline">
-                Create, Edit &amp; Delete Blogs
-              </p>
-              <p className="mt-1 text-xs text-ink-faint">
-                Multipart FormData Cloudinary cover uploads &amp; author ownership checks.
-              </p>
-            </Link>
-
-            <Link
-              to="/profile"
-              className="group rounded-xl border border-hairline bg-paper p-4 transition hover:border-hairline-strong hover:bg-surface-subtle sm:col-span-2"
-            >
-              <p className="text-xs font-semibold text-accent uppercase">Milestone 4</p>
-              <p className="mt-1 font-medium text-ink group-hover:underline">
-                Likes, Nested Comments &amp; Profile Activity
-              </p>
-              <p className="mt-1 text-xs text-ink-faint">
-                Blog/comment likes, multi-level replies tree, and My Comments overview.
-              </p>
-            </Link>
+            <Pagination
+              currentPage={feedState.currentPage}
+              totalPages={feedState.totalPages}
+              totalBlogs={feedState.totalBlogs}
+              limit={limit}
+              onPageChange={handlePageChange}
+              onLimitChange={handleLimitChange}
+            />
           </div>
-        </div>
+        )}
       </section>
     </PageContainer>
   );

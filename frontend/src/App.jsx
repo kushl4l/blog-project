@@ -4,6 +4,7 @@ import ProtectedRoute from "./components/routing/ProtectedRoute";
 import PublicOnlyRoute from "./components/routing/PublicOnlyRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
+import BlogDetailPage from "./pages/BlogDetailPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import MilestonePlaceholderPage from "./pages/MilestonePlaceholderPage";
@@ -26,16 +27,7 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route element={<AppLayout />}>
                 <Route path="/" element={<HomePage />} />
-                <Route
-                  path="/blogs/:id"
-                  element={
-                    <MilestonePlaceholderPage
-                      title="Essay Reader"
-                      milestone="Milestone 2"
-                      description="Individual blog reading view with cover imagery, likes, and nested comments."
-                    />
-                  }
-                />
+                <Route path="/blogs/:id" element={<BlogDetailPage />} />
                 <Route
                   path="/create"
                   element={
