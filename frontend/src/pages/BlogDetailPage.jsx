@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { getBlogById } from "../api/blog.api";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { deleteBlogRequest, getBlogById } from "../api/blog.api";
 import PageContainer from "../components/layout/PageContainer";
 import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
+import ConfirmModal from "../components/ui/ConfirmModal";
 import EmptyState from "../components/ui/EmptyState";
 import ErrorBanner from "../components/ui/ErrorBanner";
 import { BlogDetailSkeleton } from "../components/ui/Skeletons";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { getErrorMessage } from "../utils/error";
 import { estimateReadingTime, formatEditorialDate } from "../utils/formatDate";
 
@@ -14,10 +17,13 @@ import { estimateReadingTime, formatEditorialDate } from "../utils/formatDate";
  * Single Blog Reader Page (`GET /blog/:id`).
  *
  * Renders full essay typography, cover image, author attribution,
- * publication date, and graceful 400/404/network error states.
+ * publication date, owner-only Edit/Delete actions, and graceful 400/404/network error states.
  */
 export default function BlogDetailPage() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
 
   const [blog, setBlog] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -25,6 +31,9 @@ export default function BlogDetailPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [imageFailed, setImageFailed] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
+
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let isCancelled = false;
@@ -59,6 +68,28 @@ export default function BlogDetailPage() {
       isCancelled = true;
     };
   }, [id, retryTick]);
+
+  async function handleConfirmDelete() {
+    if (!blog?._id) return;
+
+    setDeleting(true);
+    try {
+      await deleteBlogRequest(blog._id);
+      setDeleteModalOpen(false);
+      showToast({
+        type: "success",
+        message: "Essay deleted successfully.",
+      });
+      navigate("/my-blogs", { replace: true });
+    } catch (err) {
+      showToast({
+        type: "error",
+        message: getErrorMessage(err, "Could not delete this essay."),
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -107,6 +138,7 @@ export default function BlogDetailPage() {
   const authorId = author?._id || "";
   const authorName = author?.fullName || "Anonymous Writer";
   const authorEmail = author?.email || "";
+  const isOwner = Boolean(user?._id && authorId && user._id === authorId);
   const publishedDate = formatEditorialDate(blog?.createdAt);
   const readingTime = estimateReadingTime(blog?.body);
   const hasCoverImage = Boolean(blog?.coverImageURL) && !imageFailed;
@@ -120,20 +152,40 @@ export default function BlogDetailPage() {
   return (
     <PageContainer className="animate-editorial-in">
       <article className="mx-auto max-w-3xl">
-        {/* Back Link */}
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-xs font-medium tracking-wide text-ink-muted transition hover:text-ink"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path
-              fillRule="evenodd"
-              d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z"
-              clipRule="evenodd"
-            />
-          </svg>
-          <span>Back to Editorial Feed</span>
-        </Link>
+        {/* Back Link & Author Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-xs font-medium tracking-wide text-ink-muted transition hover:text-ink"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fillRule="evenodd"
+                d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z"
+                clipRule="evenodd"
+              />
+            </svg>
+            <span>Back to Editorial Feed</span>
+          </Link>
+
+          {isOwner && (
+            <div className="flex items-center gap-2">
+              <Link to={`/edit/${blog._id}`}>
+                <Button variant="secondary" size="sm">
+                  Edit Essay
+                </Button>
+              </Link>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDeleteModalOpen(true)}
+                className="text-danger hover:bg-danger-soft hover:text-danger"
+              >
+                Delete
+              </Button>
+            </div>
+          )}
+        </div>
 
         {/* Article Header */}
         <header className="mt-6">
@@ -250,6 +302,18 @@ export default function BlogDetailPage() {
           </div>
         </footer>
       </article>
+
+      <ConfirmModal
+        isOpen={deleteModalOpen}
+        title="Delete this essay?"
+        description={`"${blog.title}" and its cover image will be permanently removed. This cannot be undone.`}
+        confirmLabel="Delete essay"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!deleting) setDeleteModalOpen(false);
+        }}
+      />
     </PageContainer>
   );
 }

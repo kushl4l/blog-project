@@ -59,7 +59,14 @@ Open `http://localhost:5173`.
 - **Debounced & Regex-Safe Search**: `useDebounce` delays search requests by 350ms while typing, and `escapeSearchRegex` escapes RegExp metacharacters so literal symbols like `C++` or `(draft)` do not crash MongoDB's `$regex` query.
 - **Sanitized Author Data**: Every blog returned by `GET /blog` and `GET /blog/:id` passes through `sanitizeBlog` (`src/utils/sanitize.js`) so password hashes exposed by `GET /blog` are immediately stripped and never stored in React state.
 
-### 5. Required Backend Security & Production Notes
+### 5. Create, Edit, Delete & My Essays (Milestone 3)
+- **Multipart Image Uploads (`FormData`)**: `CreateBlogPage` (`POST /blog/create`) and `EditBlogPage` (`PUT /blog/:id`) share `BlogForm.jsx`, appending `title`, `body`, and optional `coverImage` (exact Multer field name) to a `FormData` payload.
+- **Client-Side Format Validation & Preview**: Matches `backend/middlewares/upload.middleware.js` (`jpg`, `jpeg`, `png`, `webp`) and generates instant previews via `URL.createObjectURL` with cleanup (`URL.revokeObjectURL`).
+- **Preserving Existing Cover Artwork**: On `PUT /blog/:id`, omitting `coverImage` from `FormData` tells the backend to preserve the existing Cloudinary asset automatically.
+- **Ownership & Confirmation Guards**: `EditBlogPage` verifies `blog.createdBy._id === user._id` before rendering the editor, and `BlogDetailPage` / `MyBlogsPage` require confirmation through `ConfirmModal` before calling `DELETE /blog/:id`.
+- **My Essays Sorting**: Because `GET /blog/my-blogs` returns essays without sorting, `getMyBlogsRequest` sorts them newest-first (`createdAt` descending) before returning to state.
+
+### 6. Required Backend Security & Production Notes
 > **Flagged for Pre-Deployment Backend Fix (Backend left untouched per project rules):**
 1. **`GET /blog` exposes author `password` hashes**: `Blog.find().populate("createdBy")` omits `.select("-password")`. The frontend immediately strips unsafe fields in `src/utils/sanitize.js` (`sanitizeUser`), never displaying or storing `password`, but `.populate("createdBy", "fullName email role")` should be added on the backend before production deployment.
 2. **Expired/invalid JWT returns `500` instead of `401`**: `authMiddleware` catches `jwt.verify()` errors in a generic `catch` block returning `500`. Returning `401` for `JsonWebTokenError` / `TokenExpiredError` is recommended before deployment.

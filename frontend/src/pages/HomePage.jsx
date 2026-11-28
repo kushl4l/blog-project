@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getAllBlogs } from "../api/blog.api";
 import BlogCard from "../components/blog/BlogCard";
 import Pagination from "../components/blog/Pagination";
@@ -338,7 +338,11 @@ export default function HomePage() {
                 <Button variant="secondary" onClick={() => handlePageChange(1)}>
                   Go to Page 1
                 </Button>
-              ) : null
+              ) : (
+                <Link to="/create">
+                  <Button>Write the First Essay</Button>
+                </Link>
+              )
             }
           />
         ) : (

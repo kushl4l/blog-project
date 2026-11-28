@@ -81,7 +81,7 @@ export default function Navbar() {
             Editorial Feed
           </NavLink>
           <NavLink to="/my-blogs" className={navLinkClass}>
-            My Blogs
+            My Essays
           </NavLink>
           <NavLink to="/profile" className={navLinkClass}>
             Profile
@@ -158,7 +158,7 @@ export default function Navbar() {
                     onClick={() => setMenuOpen(false)}
                     className="block rounded-lg px-3 py-2 text-sm text-ink-muted transition hover:bg-surface-subtle hover:text-ink"
                   >
-                    My Published Blogs
+                    My Essays
                   </Link>
                   <Link
                     to="/create"
@@ -220,28 +220,52 @@ export default function Navbar() {
               to="/"
               end
               onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-surface-subtle"
+              className={({ isActive }) =>
+                `rounded-lg px-3 py-2 text-sm font-medium ${
+                  isActive
+                    ? "bg-surface-subtle text-ink"
+                    : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                }`
+              }
             >
               Editorial Feed
             </NavLink>
             <NavLink
               to="/create"
               onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-accent hover:bg-surface-subtle"
+              className={({ isActive }) =>
+                `rounded-lg px-3 py-2 text-sm font-medium ${
+                  isActive
+                    ? "bg-accent-soft text-accent"
+                    : "text-accent hover:bg-surface-subtle"
+                }`
+              }
             >
               Write Essay
             </NavLink>
             <NavLink
               to="/my-blogs"
               onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-surface-subtle"
+              className={({ isActive }) =>
+                `rounded-lg px-3 py-2 text-sm font-medium ${
+                  isActive
+                    ? "bg-surface-subtle text-ink"
+                    : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                }`
+              }
             >
-              My Blogs
+              My Essays
             </NavLink>
             <NavLink
               to="/profile"
               onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-surface-subtle"
+              className={({ isActive }) =>
+                `rounded-lg px-3 py-2 text-sm font-medium ${
+                  isActive
+                    ? "bg-surface-subtle text-ink"
+                    : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                }`
+              }
             >
               Profile
             </NavLink>

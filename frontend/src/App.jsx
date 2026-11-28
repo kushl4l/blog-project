@@ -5,9 +5,12 @@ import PublicOnlyRoute from "./components/routing/PublicOnlyRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import BlogDetailPage from "./pages/BlogDetailPage";
+import CreateBlogPage from "./pages/CreateBlogPage";
+import EditBlogPage from "./pages/EditBlogPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import MilestonePlaceholderPage from "./pages/MilestonePlaceholderPage";
+import MyBlogsPage from "./pages/MyBlogsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import SignupPage from "./pages/SignupPage";
 
@@ -28,36 +31,9 @@ export default function App() {
               <Route element={<AppLayout />}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/blogs/:id" element={<BlogDetailPage />} />
-                <Route
-                  path="/create"
-                  element={
-                    <MilestonePlaceholderPage
-                      title="Write a New Essay"
-                      milestone="Milestone 3"
-                      description="Blog composer with FormData Cloudinary cover image upload."
-                    />
-                  }
-                />
-                <Route
-                  path="/edit/:id"
-                  element={
-                    <MilestonePlaceholderPage
-                      title="Edit Essay"
-                      milestone="Milestone 3"
-                      description="Author-only blog editing and cover image replacement."
-                    />
-                  }
-                />
-                <Route
-                  path="/my-blogs"
-                  element={
-                    <MilestonePlaceholderPage
-                      title="My Published Blogs"
-                      milestone="Milestone 3"
-                      description="Manage your published essays, edit posts, or delete content."
-                    />
-                  }
-                />
+                <Route path="/create" element={<CreateBlogPage />} />
+                <Route path="/edit/:id" element={<EditBlogPage />} />
+                <Route path="/my-blogs" element={<MyBlogsPage />} />
                 <Route
                   path="/profile"
                   element={
