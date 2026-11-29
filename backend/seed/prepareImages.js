@@ -1,25 +1,26 @@
-const fs = require("fs");
 const path = require("path");
 const dotenv = require("dotenv");
 
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
-const { RAW_ESSAYS } = require("./data/essays");
-const { generateCoverPng } = require("./utils/coverGenerator");
-const { getCoverPublicIdSlug } = require("./utils/deterministicIds");
+const { COVER_MAPPING, COVER_ASSETS_DIR } = require("./data/coverMapping");
+const { validateCoverMappingImages } = require("./utils/imageValidator");
 const {
     verifyCloudinaryConnection,
-    ensureEssayCoverImage
+    ensureEditorialCoverImage
 } = require("./utils/cloudinarySeeder");
-
-const DEFAULT_OUTPUT_DIR = path.resolve(__dirname, "output/covers");
 
 async function prepareImages({
     uploadToCloudinary = false,
-    outputDir = DEFAULT_OUTPUT_DIR,
+    mapping = COVER_MAPPING,
     logger = console
 } = {}) {
-    fs.mkdirSync(outputDir, { recursive: true });
+    const report = validateCoverMappingImages(mapping);
+    if (!report.valid) {
+        throw new Error(
+            `Editorial cover validation failed (${report.issues.length} issue(s)):\n- ${report.issues.join("\n- ")}`
+        );
+    }
 
     if (uploadToCloudinary) {
         if (String(process.env.NODE_ENV || "").trim().toLowerCase() === "production") {
@@ -32,25 +33,13 @@ async function prepareImages({
     let uploadedCount = 0;
     let reusedCount = 0;
 
-    for (const essay of RAW_ESSAYS) {
-        const slug = getCoverPublicIdSlug(essay.index);
-        const filePath = path.join(outputDir, `${slug}.png`);
-        const pngBuffer = generateCoverPng({
-            index: essay.index,
-            theme: essay.theme,
-            title: essay.title
-        });
-
-        fs.writeFileSync(filePath, pngBuffer);
-
-        let cloudinaryStatus = "local-only";
+    for (const item of report.items) {
+        let cloudinaryStatus = "verified-local";
         let coverImageURL = null;
 
         if (uploadToCloudinary) {
-            const resolved = await ensureEssayCoverImage({
-                index: essay.index,
-                theme: essay.theme,
-                title: essay.title,
+            const resolved = await ensureEditorialCoverImage({
+                index: item.index,
                 existingBlog: null
             });
             cloudinaryStatus = resolved.status;
@@ -63,19 +52,16 @@ async function prepareImages({
         }
 
         results.push({
-            index: essay.index,
-            slug,
-            bytes: pngBuffer.length,
-            filePath,
+            ...item,
             cloudinaryStatus,
             coverImageURL
         });
     }
 
     logger.log(
-        `[seed:prepare-images] Generated ${results.length} cover PNGs in ${path.relative(
+        `[seed:prepare-images] Verified ${report.checkedCount}/${report.expectedCount} distinct editorial covers (${report.uniqueHashes} unique SHA-256 hashes) in ${path.relative(
             path.resolve(__dirname, ".."),
-            outputDir
+            COVER_ASSETS_DIR
         )}.`
     );
 
@@ -85,7 +71,7 @@ async function prepareImages({
         );
     }
 
-    return results;
+    return { report, results };
 }
 
 if (require.main === module) {
@@ -101,6 +87,5 @@ if (require.main === module) {
 }
 
 module.exports = {
-    prepareImages,
-    DEFAULT_OUTPUT_DIR
+    prepareImages
 };

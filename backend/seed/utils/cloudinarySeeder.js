@@ -1,6 +1,8 @@
+const fs = require("fs");
 const cloudinary = require("../../config/cloudinary");
-const { generateCoverPng } = require("./coverGenerator");
-const { getCoverPublicId, getCoverPublicIdSlug } = require("./deterministicIds");
+const { COVER_MAPPING, CLOUDINARY_EDITORIAL_FOLDER } = require("../data/coverMapping");
+
+const MAPPING_BY_INDEX = new Map(COVER_MAPPING.map((entry) => [entry.index, entry]));
 
 function assertCloudinaryConfigured() {
     const required = [
@@ -14,8 +16,7 @@ function assertCloudinaryConfigured() {
         throw new Error(
             [
                 `Missing Cloudinary configuration: ${missing.join(", ")}.`,
-                "Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in backend/.env before running `npm run seed`.",
-                "To inspect generated cover PNGs locally without Cloudinary, run `npm run seed:prepare-images`."
+                "Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in backend/.env before running the seed or cover-replacement scripts."
             ].join(" ")
         );
     }
@@ -64,27 +65,27 @@ async function findExistingCloudinaryResource(publicId) {
     }
 }
 
-function uploadPngBufferToCloudinary(buffer, slug) {
+function uploadImageBufferToCloudinary(buffer, { folder = CLOUDINARY_EDITORIAL_FOLDER, slug, format = "jpg" }) {
     return new Promise((resolve, reject) => {
         const uploadStream = cloudinary.uploader.upload_stream(
             {
-                folder: "blog-covers",
+                folder,
                 public_id: slug,
                 unique_filename: false,
                 overwrite: false,
                 resource_type: "image",
-                format: "png"
+                format
             },
             (err, result) => {
                 if (err) return reject(err);
                 if (!result || !isValidCloudinaryHttpsUrl(result.secure_url)) {
                     return reject(
-                        new Error(`Cloudinary upload for "${slug}" did not return a valid secure_url.`)
+                        new Error(`Cloudinary upload for "${folder}/${slug}" did not return a valid secure_url.`)
                     );
                 }
                 return resolve({
                     coverImageURL: result.secure_url,
-                    coverImagePublicId: result.public_id || `blog-covers/${slug}`
+                    coverImagePublicId: result.public_id || `${folder}/${slug}`
                 });
             }
         );
@@ -93,18 +94,72 @@ function uploadPngBufferToCloudinary(buffer, slug) {
     });
 }
 
+function getMappingEntry(index) {
+    const entry = MAPPING_BY_INDEX.get(index);
+    if (!entry) {
+        throw new Error(`No cover mapping entry defined for essay #${index}.`);
+    }
+    return entry;
+}
+
 /**
- * Resolves a reusable Cloudinary cover image for a seeded essay without uploading duplicates:
- * 1. Reuses valid existing MongoDB essay metadata if already stored.
- * 2. Reuses an already-uploaded Cloudinary resource at `blog-covers/folio-seed-essay-XX`.
- * 3. Generates the unique essay cover PNG and streams it directly to Cloudinary.
+ * Resolves a curated editorial cover image in Cloudinary under `blog-covers/folio-editorial/`:
+ * 1. Reuses existing DB metadata if it already points to the curated editorial public_id.
+ * 2. Reuses an already-uploaded Cloudinary resource at `blog-covers/folio-editorial/folio-seed-essay-XX`.
+ * 3. Reads the verified local photographic asset and streams it directly to Cloudinary.
  */
-async function ensureEssayCoverImage({ index, theme, title, existingBlog }) {
+async function ensureEditorialCoverImage({ index, existingBlog }) {
+    const entry = getMappingEntry(index);
+
     if (
         existingBlog &&
-        isValidCloudinaryHttpsUrl(existingBlog.coverImageURL) &&
-        typeof existingBlog.coverImagePublicId === "string" &&
-        existingBlog.coverImagePublicId.trim().length > 0
+        existingBlog.coverImagePublicId === entry.cloudinaryPublicId &&
+        isValidCloudinaryHttpsUrl(existingBlog.coverImageURL)
+    ) {
+        return {
+            coverImageURL: existingBlog.coverImageURL,
+            coverImagePublicId: existingBlog.coverImagePublicId,
+            status: "already-current"
+        };
+    }
+
+    const remoteExisting = await findExistingCloudinaryResource(entry.cloudinaryPublicId);
+    if (remoteExisting) {
+        return {
+            ...remoteExisting,
+            status: "reused-cloudinary"
+        };
+    }
+
+    if (!fs.existsSync(entry.filePath)) {
+        throw new Error(
+            `Curated editorial cover file missing for essay #${index} at ${entry.filePath}.`
+        );
+    }
+
+    const imageBuffer = fs.readFileSync(entry.filePath);
+    const uploaded = await uploadImageBufferToCloudinary(imageBuffer, {
+        folder: entry.cloudinaryFolder,
+        slug: entry.cloudinarySlug,
+        format: "jpg"
+    });
+
+    return {
+        ...uploaded,
+        status: "uploaded"
+    };
+}
+
+/**
+ * Backwards-compatible wrapper used by `seed.js` for fresh database seeding.
+ */
+async function ensureEssayCoverImage({ index, existingBlog }) {
+    const entry = getMappingEntry(index);
+
+    if (
+        existingBlog &&
+        existingBlog.coverImagePublicId === entry.cloudinaryPublicId &&
+        isValidCloudinaryHttpsUrl(existingBlog.coverImageURL)
     ) {
         return {
             coverImageURL: existingBlog.coverImageURL,
@@ -113,22 +168,10 @@ async function ensureEssayCoverImage({ index, theme, title, existingBlog }) {
         };
     }
 
-    const publicId = getCoverPublicId(index);
-    const slug = getCoverPublicIdSlug(index);
-
-    const remoteExisting = await findExistingCloudinaryResource(publicId);
-    if (remoteExisting) {
-        return {
-            ...remoteExisting,
-            status: "reused-cloudinary"
-        };
-    }
-
-    const pngBuffer = generateCoverPng({ index, theme, title });
-    const uploaded = await uploadPngBufferToCloudinary(pngBuffer, slug);
+    const resolved = await ensureEditorialCoverImage({ index, existingBlog });
     return {
-        ...uploaded,
-        status: "uploaded"
+        ...resolved,
+        status: resolved.status === "already-current" ? "reused-db" : resolved.status
     };
 }
 
@@ -136,5 +179,8 @@ module.exports = {
     assertCloudinaryConfigured,
     verifyCloudinaryConnection,
     isValidCloudinaryHttpsUrl,
+    findExistingCloudinaryResource,
+    uploadImageBufferToCloudinary,
+    ensureEditorialCoverImage,
     ensureEssayCoverImage
 };
