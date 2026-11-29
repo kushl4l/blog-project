@@ -1,6 +1,6 @@
-# Folio Database Seeding System
+# Folio Database Seeding & Editorial Cover System
 
-An isolated, idempotent, non-destructive demo dataset seeder for **Folio**. It populates a realistic community of readers and essayists without modifying application startup, schemas, or existing user data.
+An isolated, idempotent, non-destructive demo dataset seeder and editorial cover replacement toolkit for **Folio**. It populates and maintains a realistic community of readers and essayists without modifying application startup, schemas, or existing user data.
 
 ## What Gets Seeded
 
@@ -8,23 +8,23 @@ An isolated, idempotent, non-destructive demo dataset seeder for **Folio**. It p
 | --- | --- | --- |
 | **Users** | 20 | Fictional `@folio.demo` accounts (`role: "user"`), bcrypt-hashed (`10` rounds) |
 | **Essays** | 50 | Original ~580–735 word essays distributed evenly across all 20 authors and 6 themes |
-| **Cover Images** | 50 | Unique deterministic `960x600` editorial PNG artworks uploaded to Cloudinary (`blog-covers/`) |
+| **Cover Images** | 50 | Curated `1312x816` (`~16:10`) editorial 35mm JPEGs in `backend/seed/assets/covers/` uploaded to Cloudinary (`blog-covers/folio-editorial/`) |
 | **Comments & Replies** | 226 | 163 top-level comments + 63 threaded replies (including author replies) across all 50 essays |
 | **Likes** | ~666 | Deduplicated essay likes (280) and comment likes (386) from valid demo users |
 
 ### Theme Distribution (50 Essays)
-- **Personal reflections and life:** 10 essays
-- **Culture, society and modern life:** 10 essays
-- **Travel and places:** 8 essays
-- **Cinema, music and literature:** 8 essays
-- **Philosophy and psychology:** 7 essays
-- **Lifestyle, creativity and work:** 7 essays
+- **Personal reflections and life:** 10 essays (`#01`–`#10`)
+- **Culture, society and modern life:** 10 essays (`#11`–`#20`)
+- **Travel and places:** 8 essays (`#21`–`#28`)
+- **Cinema, music and literature:** 8 essays (`#29`–`#36`)
+- **Philosophy and psychology:** 7 essays (`#37`–`#43`)
+- **Lifestyle, creativity and work:** 7 essays (`#44`–`#50`)
 
 ---
 
-## Prerequisites & Environment Variables
+## Prerequisites & Required Environment Variables
 
-Ensure `backend/.env` contains valid development credentials:
+Ensure `backend/.env` contains valid development credentials (never commit `backend/.env`):
 
 ```env
 MONGO_URI=mongodb://127.0.0.1:27017/folio
@@ -33,34 +33,88 @@ CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-The seeder verifies both `MONGO_URI` and Cloudinary connectivity (`cloudinary.api.ping()`) before writing to MongoDB. It **never** stores local temporary file paths or broken placeholder URLs in the database.
+| Script | `MONGO_URI` | `CLOUDINARY_*` | Writes to MongoDB | Uploads to Cloudinary |
+| --- | --- | --- | --- | --- |
+| `npm run seed:replace-covers -- --validate-only` | No | No | No | No |
+| `npm run seed:prepare-images` | No | No | No | No |
+| `npm run seed:prepare-images -- --upload` | No | Yes | No | Yes |
+| `npm run seed:verify-covers` | No (mocked) | No (mocked) | No | No |
+| `npm run seed:replace-covers` | Yes | Yes | Only `coverImageURL` & `coverImagePublicId` on the 50 seeded essays | Yes (`blog-covers/folio-editorial/`) |
+| `npm run seed` | Yes | Yes | Full demo users, essays, comments | Yes (`blog-covers/folio-editorial/`) |
+
+Both `seed.js` and `replaceCovers.js` verify `MONGO_URI` and Cloudinary connectivity (`cloudinary.api.ping()`) before mutating MongoDB, and **never** persist local filesystem paths, base64 strings, or placeholder URLs.
 
 ---
 
-## Running the Seeder
+## Validating All 50 Cover Assets
 
-Run all commands from the `backend/` directory:
+Validate all 50 local editorial photographs (`backend/seed/assets/covers/folio-editorial-01.jpg` .. `50.jpg`) against `backend/seed/data/coverMapping.js` without requiring database or Cloudinary credentials:
+
+```bash
+cd backend
+npm run seed:replace-covers -- --validate-only
+# or:
+npm run seed:prepare-images
+```
+
+Validation checks implemented in `backend/seed/utils/imageValidator.js`:
+1. Every mapped essay (`1`–`50`) has a matching file present on disk and a unique `cloudinaryPublicId`.
+2. Every file passes JPEG/PNG/WebP header parsing, minimum dimensions (`>= 960x540`), editorial landscape aspect ratio (`1.35` to `1.85`), and safe byte bounds (`20 KB` to `10 MB`).
+3. Every asset produces a unique SHA-256 digest (`50/50` distinct photographs).
+
+To run the mocked MongoDB + Cloudinary verification suite covering replacement, idempotency, recovery, isolation, and guardrails:
+
+```bash
+cd backend
+npm run seed:verify-covers
+```
+
+Optional: pre-upload missing assets directly to Cloudinary (`blog-covers/folio-editorial/folio-seed-essay-01` .. `50`) without touching MongoDB:
+
+```bash
+cd backend
+npm run seed:prepare-images -- --upload
+```
+
+---
+
+## Replacing Seeded Essay Covers (`npm run seed:replace-covers`)
+
+> **Important Warning — Cover Replacement Does NOT Run the Full Seed**
+> `npm run seed:replace-covers` (`backend/seed/replaceCovers.js`) updates **only** `coverImageURL` and `coverImagePublicId` on existing deterministic seeded `Blog` documents (`67f020000000000000000001`..`67f020000000000000000032`).
+> It does **not** run `seed.js`, never drops or recreates the database, never inserts missing essays, never deletes data, and never modifies users, non-seed essays, essay titles/bodies/authors, comments, likes, or `createdAt`/`updatedAt` timestamps.
+
+Run from the `backend/` directory:
+
+```bash
+cd backend
+npm run seed:replace-covers
+```
+
+### Replacement Safety Checks, Idempotency & Recovery Behavior
+
+1. **Upfront Local Asset Validation:** All 50 mapped files are validated locally before checking Cloudinary or opening a MongoDB connection. Any missing or corrupt file aborts immediately with zero external side effects.
+2. **Production Environment Refusal:** Immediately aborts with a non-zero exit code if `NODE_ENV=production`.
+3. **Scoped Deterministic Updates Only:** Queries and updates strictly match `{ _id: entry.blogId }` across the 50 deterministic seed IDs—never via collection-wide filters or upserts. Missing seeded essays in MongoDB are logged as warnings and safely skipped.
+4. **Field & Timestamp Isolation:** Executes `Blog.updateOne({ _id }, { $set: { coverImageURL, coverImagePublicId } }, { timestamps: false })`, preventing Mongoose from modifying `updatedAt` or touching titles, bodies, authors, likes, or comments. Non-seed user posts remain completely untouched.
+5. **Idempotent Three-Tier Resolution & Crash Recovery:**
+   - **Step A (`already-current` / `reusedDb`):** If the essay already stores `cloudinaryPublicId === "blog-covers/folio-editorial/folio-seed-essay-XX"` and a valid `https://...cloudinary.com/...` URL, it skips both Cloudinary and MongoDB writes. Re-running `npm run seed:replace-covers` on an updated database performs zero uploads and zero database writes.
+   - **Step B (`reused-cloudinary`):** If the DB still holds a legacy cover URL/public ID while Cloudinary already contains `blog-covers/folio-editorial/folio-seed-essay-XX`, it reuses the existing remote resource (`overwrite: false`) without re-uploading.
+   - **Step C (`uploaded`):** Otherwise it streams the verified local JPEG to `blog-covers/folio-editorial/folio-seed-essay-XX` (`overwrite: false`, `unique_filename: false`) and updates MongoDB. If interrupted mid-run by a transient network or DB error, completed items remain safe and simply re-running `npm run seed:replace-covers` resumes cleanly from where it stopped.
+6. **Clean Connection Cleanup & Secret Hygiene:** Always disconnects Mongoose inside `finally` and never logs `MONGO_URI`, API keys, secrets, or credentials.
+
+---
+
+## Full Seeding (Fresh Development Database)
+
+For a brand-new development database that has not yet been seeded, run from `backend/`:
 
 ```bash
 cd backend
 npm run seed
 ```
 
-### Preparing / Inspecting Cover Images Without MongoDB
-
-Generate all 50 deterministic `960x600` PNG covers locally inside `backend/seed/output/covers/` (gitignored) to inspect artwork offline without requiring database or Cloudinary access:
-
-```bash
-cd backend
-npm run seed:prepare-images
-```
-
-Optionally pre-upload missing covers directly to Cloudinary (`blog-covers/folio-seed-essay-01` .. `50`) without touching MongoDB:
-
-```bash
-cd backend
-npm run seed:prepare-images -- --upload
-```
+Full seeding (`backend/seed/seed.js`) also uses deterministic IDs (`67f010...`, `67f020...`, `67f030...`) inserted exclusively via `$setOnInsert` (`upsert: true, timestamps: false`) and uploads the same 50 editorial covers under `blog-covers/folio-editorial/`.
 
 ---
 
@@ -95,11 +149,6 @@ All 20 seeded accounts share a single demo password compliant with Folio's auth 
 
 ---
 
-## Safety Guarantees & Recovery
+## Validation Report
 
-1. **Production Refusal:** `seed.js` immediately aborts if `NODE_ENV=production`.
-2. **Non-Destructive:** Never calls `deleteMany()`, `drop()`, or `dropDatabase()`. Never overwrites existing non-seed accounts or modifies existing user essays, comments, or likes.
-3. **Strict Idempotency:** Every seeded user, essay, and comment uses a deterministic `ObjectId` (`67f010...`, `67f020...`, `67f030...`) inserted exclusively via `$setOnInsert` (`upsert: true, timestamps: false`), preserving staggered `createdAt`/`updatedAt` timestamps without triggering false `(edited)` UI markers.
-4. **Zero Duplicate Cloudinary Uploads:** Before generating or uploading an image, `cloudinarySeeder.js` checks (a) existing MongoDB essay metadata (`reused-db`), then (b) existing remote Cloudinary resource at `blog-covers/folio-seed-essay-XX` (`reused-cloudinary`), and only uploads if absent (`overwrite: false`).
-5. **Partial Failure Recovery:** If a run fails partway due to transient network trouble, previously committed items stay intact and re-running `npm run seed` cleanly resumes from the remaining items without creating duplicates.
-6. **Clean Connection Exit & Secret Hygiene:** Always disconnects Mongoose inside `finally` and never prints `MONGO_URI`, API keys, secrets, or account passwords to logs.
+See [`COVER_VALIDATION_REPORT.md`](./COVER_VALIDATION_REPORT.md) for the complete 50-essay mapping, SHA-256 checksums, byte/dimension audit, and verification test results.

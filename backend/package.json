@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "seed": "node seed/seed.js",
     "seed:prepare-images": "node seed/prepareImages.js",
-    "seed:replace-covers": "node seed/replaceCovers.js"
+    "seed:replace-covers": "node seed/replaceCovers.js",
+    "seed:verify-covers": "node --test seed/tests/replaceCovers.test.js"
   },
   "keywords": [],
   "author": "",
