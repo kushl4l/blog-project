@@ -12,5 +12,8 @@ frontend/.env
 frontend/dist/
 frontend/build/
 
+# Seed image inspection output (not stored in Git or MongoDB)
+backend/seed/output/
+
 # Mac
 .DS_Store

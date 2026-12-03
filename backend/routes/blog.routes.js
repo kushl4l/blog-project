@@ -1,16 +1,17 @@
 const express = require("express");
 const blogRouter = express.Router();
-const blogController = require("../controllers/blog.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
 const upload = require("../middlewares/upload.middleware");
+const { writeLimiter } = require("../middlewares/rateLimit.middleware");
+const blogController = require("../controllers/blog.controller");
 
-blogRouter.post("/create",authMiddleware,upload.single("coverImage"),blogController.createBlog);
-blogRouter.get("/",authMiddleware,blogController.getAllBlogs);
-blogRouter.get("/my-blogs",authMiddleware,blogController.getMyBlogs);
-blogRouter.get("/:id",authMiddleware,blogController.getBlog);
-blogRouter.put("/:id",authMiddleware,upload.single("coverImage"),blogController.updateBlog);
-blogRouter.delete("/:id",authMiddleware,blogController.deleteBlog);
-blogRouter.post("/:id/like",authMiddleware,blogController.toggleBlogLike);
+blogRouter.post("/create", authMiddleware, writeLimiter, upload.single("coverImage"), blogController.createBlog);
+blogRouter.get("/", blogController.getAllBlogs);
+blogRouter.get("/my-blogs", authMiddleware, blogController.getMyBlogs);
+blogRouter.get("/:id", blogController.getBlog);
+blogRouter.put("/:id", authMiddleware, writeLimiter, upload.single("coverImage"), blogController.updateBlog);
+blogRouter.delete("/:id", authMiddleware, writeLimiter, blogController.deleteBlog);
+blogRouter.get("/:id/likes", blogController.getBlogLikes);
+blogRouter.post("/:id/like", authMiddleware, writeLimiter, blogController.toggleBlogLike);
 
-
-module.exports=blogRouter;
+module.exports = blogRouter;
